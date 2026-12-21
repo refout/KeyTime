@@ -1,0 +1,70 @@
+name: Build NativeAOT
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows-aot:
+    name: Windows x64 NativeAOT
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Show SDK information
+        run: dotnet --info
+
+      - name: Publish NativeAOT executable
+        run: >
+          dotnet publish src/KeyMouseStats/KeyMouseStats.csproj
+          -c Release -r win-x64 --self-contained true
+          -p:PublishAot=true
+          -p:DebugType=None -p:DebugSymbols=false
+          -o publish/aot
+
+      - name: Smoke test AOT executable
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = (Resolve-Path 'publish/aot/KeyMouseStats.exe').Path
+          $version = (& $exe --version | Out-String).Trim()
+          if ($version -ne 'KeyMouseStats 1.0.0') { throw "Unexpected --version output: $version" }
+          Write-Host $version
+
+          $dataDir = Join-Path $env:RUNNER_TEMP 'kms-smoke'
+          $snapshot = @(& $exe --once --width 100 --height 30 --data-dir $dataDir | Out-String -Stream)
+          if ($snapshot.Count -ne 30) { throw "Expected 30 snapshot lines, got $($snapshot.Count)" }
+          $snapshot | Set-Content -Path 'publish/smoke-snapshot.txt' -Encoding utf8
+          $snapshot | Select-Object -First 8 | ForEach-Object { Write-Host $_ }
+
+          & $exe --help | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw '--help failed' }
+
+      - name: Upload NativeAOT artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KeyMouseStats-win-x64-aot
+          path: publish/aot/KeyMouseStats.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload smoke snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-snapshot
+          path: publish/smoke-snapshot.txt
+          if-no-files-found: error
+          retention-days: 14

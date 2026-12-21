@@ -1,0 +1,16 @@
+# Build output
+bin/
+obj/
+dist/
+publish/
+artifacts/
+
+# Test workspace and local previews
+.testrun/
+*.user
+*.suo
+.vs/
+
+# OS files
+Thumbs.db
+.DS_Store

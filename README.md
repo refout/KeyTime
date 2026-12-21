@@ -1,0 +1,269 @@
+# KeyMouseStats
+
+Windows 每日键鼠统计工具：后台记录**每个键盘按键的按下次数**、**鼠标每个按键的点击次数**、**滚轮滚动格数**，并统计屏幕点亮 / 活跃 / 空闲 / 锁屏时长与屏幕常亮累计；带自适应彩色 TUI、JSON 持久化、CSV / JSON 导出、当前用户登录自启，按 **C# NativeAOT** 设计（无运行时依赖、单 exe）。
+
+![.NET](https://img.shields.io/badge/.NET-10.0-512BD4) ![Platform](https://img.shields.io/badge/Windows-x64-0078D4) ![AOT](https://img.shields.io/badge/NativeAOT-ready-2EA043)
+
+## 界面预览
+
+100×30 终端下的总览视图（由测试模拟数据生成，`docs/preview-overview.txt`）：
+
+```text
+╭─ KeyMouseStats · 每日键鼠统计 ───────────────────────────────────────────────────────────────────╮
+│  ● 后台采集中  PID 6640 · 保存于 2 秒前                                 2026-12-22 周二 01:13:35 │
+│  查看 2026-12-22（周二） · 今天                                                  开机自启 未开启 │
+├──────────────────────────────────────────────────────────────────────────────────────────────────┤
+│ ╭─ 键盘按键 ───────────╮ ╭─ 鼠标点击 ──────────╮ ╭─ 滚轮滚动 ──────────╮ ╭─ 活跃时长 ──────────╮ │
+│ │ 177 次               │ │ 51 次               │ │ 37 格               │ │ 20s                 │ │
+│ │ 50 种按键            │ │ 左 35·右 10·中 3    │ │ 上 23·下 10·横 4    │ │ 点亮 20s·活跃 100%  │ │
+│ ╰──────────────────────╯ ╰─────────────────────╯ ╰─────────────────────╯ ╰─────────────────────╯ │
+├──────────────────────────────────────────────────────────────────────────────────────────────────┤
+│  键盘频率 Top 12                                  │  鼠标与滚轮                                  │
+│  1. A               38 █████████████████████  21% │ 左键   ████████████████░░░░░░░░      35  69% │
+│  2. Space           18 ██████████░░░░░░░░░░░  10% │ 右键   █████░░░░░░░░░░░░░░░░░░░      10  20% │
+│  3. Enter            9 █████░░░░░░░░░░░░░░░░   5% │ 中键   █░░░░░░░░░░░░░░░░░░░░░░░       3   6% │
+│  4. S                8 ████░░░░░░░░░░░░░░░░░   5% │ 侧键1  █░░░░░░░░░░░░░░░░░░░░░░░       2   4% │
+│  5. D                6 ███░░░░░░░░░░░░░░░░░░   3% │ 侧键2  █░░░░░░░░░░░░░░░░░░░░░░░       1   2% │
+│  6. F                6 ███░░░░░░░░░░░░░░░░░░   3% │ 滚轮 共 37 格                                │
+│  7. J                6 ███░░░░░░░░░░░░░░░░░░   3% │ 上滚   ███████████████░░░░░░░░░      23  62% │
+│  8. K                6 ███░░░░░░░░░░░░░░░░░░   3% │ 下滚   ██████░░░░░░░░░░░░░░░░░░      10  27% │
+│  9. L                6 ███░░░░░░░░░░░░░░░░░░   3% │ 左滚   █░░░░░░░░░░░░░░░░░░░░░░░       1   3% │
+│ 10. LeftShift        5 ███░░░░░░░░░░░░░░░░░░   3% │ 右滚   ██░░░░░░░░░░░░░░░░░░░░░░       3   8% │
+│ 11. 1                4 ██░░░░░░░░░░░░░░░░░░░   2% │ 合计 点击 51 · 滚轮 37                       │
+│ 12. 2                4 ██░░░░░░░░░░░░░░░░░░░   2% │ Tab 查看全部按键明细                         │
+├──────────────────────────────────────────────────────────────────────────────────────────────────┤
+│  时长统计                                         │  屏幕常亮                                    │
+│  屏幕点亮 20s   活跃 20s (100%)                   │  状态  限时  剩余 00:59:56                   │
+│  空闲 0s   锁屏/离开 0s                           │  至 02:13 · 今日常亮累计 8s                  │
+│  活跃率 █████████████████████████████████ 100%    │  按 K 切换 → 2 小时                          │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+   数据 ...\KeyMouseStats\data\2026-12-22.json
+```
+
+更多预览：`docs/preview-keyboard.txt`（全部按键明细，按次数排序、支持翻页）、`docs/preview-overview.txt`。
+
+## 功能
+
+- **键盘**：全局低级键盘钩子（`WH_KEYBOARD_LL`），按 `vkCode + 扩展标志 + 扫描码` 映射为稳定按键名（`A`、`Space`、`LeftShift`、`Num7`、`F12`、`;` 等，左右修饰键、主键盘/小键盘分开统计），自动重复（长按连发）逐次计数。
+- **鼠标**：全局低级鼠标钩子（`WH_MOUSE_LL`），统计左键、右键、中键、侧键 1、侧键 2；滚轮按 120 单位为一格累计（高精度滚轮/触控板零头会累计，方向反转时清零），支持垂直与水平滚轮。
+- **时长**：每个本地自然日记录屏幕点亮、活跃、空闲、锁屏/离开、熄屏、屏幕常亮累计、后台运行时长。
+- **屏幕常亮**：TUI 按 `K` 或 CLI `--keep-awake` 切换 `关 → 30 分钟 → 1 小时 → 2 小时 → 常开`；通过 `SetThreadExecutionState(ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED)` 阻止息屏与睡眠，锁屏/断开时自动暂停，恢复后重新生效，到期自动关闭。
+- **TUI**：256 色 ANSI 仪表盘、CJK 宽字符对齐、`100×30` 四卡片 / `80×30` 紧凑 / `120×36` 三列明细自适应；支持查看历史日期、全部按键明细分页、导出、自启开关、屏幕常亮切换。终端过小时给出放大提示。
+- **后台运行**：`--daemon` 为无窗口 `WinExe` 进程，隐藏消息窗口负责钩子消息循环、会话/电源通知与定时器；每 2 秒原子写入当日 JSON，退出/午夜切换/`--stop` 时强制落盘。
+- **开机自启**：写入 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`，无需管理员权限；`--install-autostart` / `--uninstall-autostart` / `--autostart-status` 管理，`scripts/install.ps1` 可复制到固定目录并注册。
+- **NativeAOT**：项目启用 `PublishAot=true`、源生成 JSON、零第三方依赖；GitHub Actions 在 `windows-latest` 上发布 `win-x64` AOT 单文件并上传 artifact。
+
+## 快速开始
+
+### 直接运行本地构建（当前机器已生成）
+
+本机缺少 MSVC 链接器，无法在本地完成 NativeAOT 链接，因此本地 `dist\KeyMouseStats.exe` 是**自包含单文件（CoreCLR，非 AOT）**回退构建，可直接运行：
+
+```powershell
+# 打开 TUI（会自动拉起后台采集）
+.\dist\KeyMouseStats.exe
+
+# 输出一帧纯文本快照（不启动后台，适合脚本/CI）
+.\dist\KeyMouseStats.exe --once --width 100 --height 30
+
+# 复制到固定目录、注册开机自启并打开 TUI
+.\scripts\install.ps1
+
+# 命令行查看状态 / 停止后台
+.\dist\KeyMouseStats.exe --status
+.\dist\KeyMouseStats.exe --stop
+```
+
+### NativeAOT 可执行文件（GitHub Actions）
+
+仓库已包含 `.github/workflows/build-aot.yml`：推送到 `main`、提交 Pull Request 或手动 `workflow_dispatch` 时，在 `windows-latest`（自带 MSVC + Windows SDK）上执行：
+
+```powershell
+dotnet publish src/KeyMouseStats/KeyMouseStats.csproj -c Release -r win-x64 --self-contained true -p:PublishAot=true -p:DebugType=None -p:DebugSymbols=false -o publish/aot
+```
+
+成功后从该次 Actions 运行的 **Artifacts** 下载 `KeyMouseStats-win-x64-aot`（内含 `KeyMouseStats.exe`，通常约 2–4 MB，无 .NET 运行时依赖），并附带 `smoke-snapshot` 文本快照。也可以用命令行下载：
+
+```powershell
+gh run download --name KeyMouseStats-win-x64-aot --dir .\aot
+.\aot\KeyMouseStats.exe --version
+```
+
+> 本地运行 `scripts\publish-aot.ps1` 需要先安装 Visual Studio Build Tools 的“使用 C++ 的桌面开发”工作负载（MSVC 链接器 + Windows SDK）；脚本检测不到时会给出提示并退出，不会自动安装系统组件。
+
+## 使用方式
+
+### TUI 快捷键
+
+| 按键 | 作用 |
+| --- | --- |
+| `Q` / `Esc` | 退出 TUI（后台采集继续运行；`--stop` 才停止后台） |
+| `←` / `→`（或 `[` / `]`、`↑` / `↓`） | 前一天 / 后一天（总览视图；不能超过今天） |
+| `T` | 回到今天并恢复跟随 |
+| `Tab` / `V` | 切换 总览 ⇄ 全部按键明细 |
+| `↑` / `↓`（或 `PgUp` / `PgDn`） | 全部按键明细翻页 |
+| `K` | 屏幕常亮循环：关 → 30 分钟 → 1 小时 → 2 小时 → 常开 → 关 |
+| `A` | 开关开机自启（写入/删除当前用户 Run 键） |
+| `E` | 先刷新落盘，再导出当前查看日期为 CSV 到 `exports\` |
+| `R` / `F5` | 刷新数据；后台未运行时尝试重新拉起 |
+
+TUI 启动时若检测到后台未运行，会自动用当前 exe 拉起 `--daemon`。终端建议至少 `80×26`（宽度 < 92 时四卡片改为 2×2，需要 `80×30`）。
+
+### 命令行
+
+```text
+KeyMouseStats.exe                  交互式 TUI（自动拉起后台）
+KeyMouseStats.exe --once           输出一帧纯文本快照后退出（不启动后台）
+KeyMouseStats.exe --daemon         无窗口后台采集
+KeyMouseStats.exe --status         查看后台状态与某天统计（--date yyyy-MM-dd）
+KeyMouseStats.exe --stop           停止后台并保存数据
+KeyMouseStats.exe --export [csv|json] [--date yyyy-MM-dd] [--out 文件]
+KeyMouseStats.exe --keep-awake <off|on|cycle|30m|1h|45s>
+KeyMouseStats.exe --install-autostart     注册当前用户登录自启并启动后台
+KeyMouseStats.exe --uninstall-autostart   取消登录自启
+KeyMouseStats.exe --autostart-status      查看自启注册信息
+KeyMouseStats.exe --where          查看 exe、数据、导出、日志路径
+KeyMouseStats.exe --version / --help
+```
+
+通用选项：`--data-dir <目录>` 自定义数据目录（默认 `%LOCALAPPDATA%\KeyMouseStats`）；`--date yyyy-MM-dd` 指定查看/导出日期；`--view overview|keyboard`、`--page N` 指定初始视图/页码（可配合 `--once` 输出快照）；`--width`、`--height` 指定 `--once` 画布尺寸。
+
+## 统计口径
+
+| 字段 | 含义 |
+| --- | --- |
+| `keyboard.<Key>` | 该按键 `WM_KEYDOWN`/`WM_SYSKEYDOWN` 次数（含长按自动重复；忽略注入事件） |
+| `mouseButtons.Left/Right/Middle/X1/X2` | 对应按键按下次数（不把双击消息重复计数） |
+| `wheel.Up/Down/Left/Right` | 滚轮/水平滚轮满 120 单位记 1 格，高精度零头累计 |
+| `screenOnSeconds` | 会话未锁定、未断开且显示器点亮（非关闭）的秒数 |
+| `activeSeconds` | 屏幕点亮且距最近一次有效输入 ≤ 60 秒的秒数 |
+| `idleSeconds` | 屏幕点亮但超过 60 秒无输入（或当日尚无输入）的秒数 |
+| `lockedSeconds` | 锁屏、UAC 安全桌面、切换用户或会话断开期间的秒数 |
+| `screenOffSeconds` | 会话未锁定但显示器关闭的秒数（来自 `GUID_CONSOLE_DISPLAY_STATE` 通知） |
+| `keepAwakeSeconds` | 屏幕常亮实际生效累计秒数（锁屏/断开时暂停） |
+| `runtimeSeconds` | 后台采集进程运行秒数（含锁屏） |
+| `firstInputAt` / `lastInputAt` / `updatedAt` | 本地时间 `yyyy-MM-dd HH:mm:ss` |
+
+补充说明：
+
+- 默认忽略 `SendInput` / 宏 / 远程注入事件（键盘 `LLKHF_INJECTED`、鼠标 `LLMHF_INJECTED`）；测试时可设 `KEYMOUSE_STATS_COUNT_INJECTED=1`。
+- 后台进程被杀或断电时最多丢失约 2 秒数据（正常 `--stop`、注销、午夜切换都会强制落盘）。
+- 系统睡眠/休眠唤醒后不会把休眠间隔错误计入屏幕点亮或活跃时长。
+- 键盘名称基于虚拟键码与扩展标志，不随输入法/大写锁定改变；使用非美式布局时 OEM 键按标准 PC 键位命名（例如 `;`、`[`）。
+- 以管理员身份运行的窗口可能收不到普通权限进程的低级钩子（受完整性级别/UIPI 影响）；若需要覆盖管理员窗口，可以管理员身份运行 `KeyMouseStats.exe --daemon`（或自行用任务计划程序以最高权限启动）。
+
+## 数据与导出
+
+```text
+%LOCALAPPDATA%\KeyMouseStats\
+├─ data\2026-12-22.json        # 每日统计（每 2 秒原子写入）
+├─ exports\                    # CSV / JSON 导出
+├─ tmp\                        # 原子写入临时文件
+└─ daemon.log                  # 后台启动、钩子安装、错误与退出日志（>512 KB 轮转）
+```
+
+`data\YYYY-MM-DD.json` 示例（节选）：
+
+```json
+{
+  "version": 1,
+  "date": "2026-12-22",
+  "keyboard": { "A": 25, "Space": 12, "Enter": 5, "LeftShift": 5 },
+  "mouseButtons": { "Left": 26, "Right": 7, "Middle": 3, "X1": 2, "X2": 1 },
+  "wheel": { "Up": 16, "Down": 7, "Left": 1, "Right": 3 },
+  "screenOnSeconds": 1800,
+  "activeSeconds": 900,
+  "idleSeconds": 900,
+  "lockedSeconds": 0,
+  "screenOffSeconds": 0,
+  "keepAwakeSeconds": 600,
+  "runtimeSeconds": 1850,
+  "firstInputAt": "2026-12-22 09:01:12",
+  "lastInputAt": "2026-12-22 18:22:40",
+  "updatedAt": "2026-12-22 18:22:40"
+}
+```
+
+CSV 为长表格式（UTF-8 带 BOM，便于 Excel 直接打开），列为 `date,category,item,count`，`category` 取值 `keyboard` / `mouse_button` / `wheel` / `summary` / `duration_seconds`。
+
+## 构建
+
+要求：Windows x64、.NET 10 SDK（`global.json` 固定 `10.0.100`，`rollForward: latestFeature`）。
+
+```powershell
+# 普通开发构建（框架依赖，适合本机调试）
+dotnet build src\KeyMouseStats\KeyMouseStats.csproj -c Release
+
+# NativeAOT 发布（需要 MSVC 链接器；推荐用 GitHub Actions）
+dotnet publish src\KeyMouseStats\KeyMouseStats.csproj -c Release -r win-x64 --self-contained true -p:PublishAot=true -o publish\aot
+
+# 本机无 MSVC 时的自包含单文件回退（非 AOT，约 70 MB）
+.\scripts\publish-local.ps1
+```
+
+NativeAOT 兼容性要点：`PublishAot=true`、`WinExe` 子系统、`InvariantGlobalization=true`；JSON 使用 `JsonSerializerContext` 源生成（已关闭反射序列化）；P/Invoke 使用 `[UnmanagedCallersOnly]` 函数指针与 blittable 结构；无任何 NuGet 第三方依赖。
+
+## 测试
+
+```powershell
+.\tests\smoke.ps1
+# 或对发布产物测试
+.\tests\smoke.ps1 -Exe .\dist\KeyMouseStats.exe
+```
+
+`tests/smoke.ps1` 共 41 项断言，覆盖：
+
+- CLI `--version` / `--help`、空数据快照行数与列宽；
+- 后台启动、单实例、`WH_KEYBOARD_LL` / `WH_MOUSE_LL` 钩子安装、键名映射（50 个按键）、鼠标五键、滚轮 120 单位累计与换向清零；
+- 时间字段（屏幕点亮/活跃/空闲/锁屏/熄屏/常亮/运行）持久化、重启续算；
+- 屏幕常亮循环、显式时长、关闭、非法参数拒绝；
+- `--status`、CSV / JSON 导出内容；
+- TUI `100×30` 总览、键盘明细两页、`80×30` 紧凑、`120×36` 三列、过小终端提示；
+- `--stop` 优雅退出与日志无错误；
+- `--install-autostart` / `--autostart-status` / `--uninstall-autostart` 注册表往返（结束自动恢复原值）。
+
+测试专用环境变量（仅测试脚本使用，生产不生效）：
+
+- `KEYMOUSE_STATS_TEST_API=1`：允许本地测试 pipe 发送 `SIMULATE KEY|MOUSE|WHEEL ...`，通过隐藏窗口消息走真实输入处理函数（不依赖物理桌面输入）；
+- `KEYMOUSE_STATS_TEST_UNLOCKED=1`：跳过会话锁定/显示器电源状态检测，用于在断开/锁屏的构建机上验证时长累计；
+- `KEYMOUSE_STATS_COUNT_INJECTED=1`：允许统计注入输入事件。
+
+> 说明：本次开发环境处于断开的会话（`quser` 状态 `Disc`），无法用真实物理键鼠/SendInput 触发系统钩子回调；因此自动化测试通过 `SIMULATE` 路径验证计数、落盘、导出和 TUI，并检查了系统钩子安装成功。真实桌面会话中的物理输入回调路径与交互式 TUI 的 `AttachConsole`/`ReadKey` 路径尚未在该断开会话下人工验证。
+
+## 项目结构
+
+```text
+src/KeyMouseStats/
+├─ Program.cs                  CLI 入口与命令分发
+├─ Core/
+│  ├─ AppPaths.cs              数据目录与每日文件路径
+│  ├─ DailyStats.cs            每日统计模型与时长格式化
+│  ├─ StatsStore.cs            原子读写 + 源生成 JSON
+│  ├─ KeyNames.cs              虚拟键/扫描码 → 按键名（含小键盘/左右修饰键）
+│  ├─ DaemonHost.cs            隐藏消息窗口、钩子、定时器、会话/电源通知、常亮控制
+│  ├─ Ipc.cs                   命名管道单用户控制协议（每数据目录独立通道）
+│  ├─ KeepAwake.cs             常亮循环/时长解析
+│  ├─ AutoStart.cs             HKCU Run 自启与守护日志
+│  └─ Exporter.cs              CSV / JSON 导出
+├─ Interop/
+│  ├─ NativeMethods.cs         Win32 P/Invoke 与结构体
+│  └─ DetachedProcess.cs       无句柄继承的 CreateProcessW 启动器
+├─ Platform/ConsoleBridge.cs   WinExe 附加/分配控制台、VT 模式、窗口尺寸
+├─ Tui/
+│  ├─ Screen.cs                字符画布、CJK 宽字符、ANSI 渲染
+│  ├─ Dashboard.cs             总览/键盘明细/页眉页脚布局
+│  └─ TuiApp.cs                交互循环、按键处理、刷新与提示
+tests/smoke.ps1                端到端冒烟测试（41 项）
+scripts/                       publish-aot.ps1 / publish-local.ps1 / install.ps1
+.github/workflows/build-aot.yml  GitHub Actions Windows NativeAOT 构建与 artifact
+docs/                          总览与键盘明细预览文本
+```
+
+## 已知限制
+
+- 仅支持 Windows x64；不统计鼠标移动距离或坐标。
+- 锁屏/会话断开期间不会统计屏幕点亮与活跃输入（输入钩子也不会收到该桌面输入）。
+- 屏幕常亮依赖用户会话内的电源请求；合盖/手动关闭显示器/系统策略强制睡眠不受此控制。
+- 数据仅保存在本机当前用户目录，无加密与云同步；多用户共享电脑时各自统计各自会话。
+- `KeyMouseStats.exe` 未做代码签名，首次运行可能触发 SmartScreen 提示。
