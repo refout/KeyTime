@@ -183,7 +183,7 @@ try {
     $overview = @(& $Exe --once --data-dir $testHome --width 100 --height 30 | Out-String -Stream)
     $ovText = $overview -join "`n"
     Write-Check ($overview.Count -eq 30 -and @($overview | Where-Object { (Get-DisplayWidth $_) -gt 100 }).Count -eq 0) 'overview 100x30 fits the canvas'
-    Write-Check ($ovText -match '键盘频率' -and $ovText -match ([regex]::Escape($keyTotal.ToString('N0')) + ' 次') -and $ovText -match '亮屏时间' -and $ovText -match '首次输入' -and $ovText -match '\d{2}:\d{2}:\d{2}' -and $ovText -notmatch '查看 \d{4}|· 今天|后台采集中|开机自启|屏幕常亮|常亮') 'overview shows minimal header, cards, rankings and screen-on time stats'
+    Write-Check ($ovText -match '键盘频率' -and $ovText -match ([regex]::Escape($keyTotal.ToString('N0')) + ' 次') -and $ovText -match '亮屏时间' -and $ovText -match '首次输入' -and $ovText -match '\d{2}:\d{2}:\d{2}' -and $ovText -notmatch '(?m)查看 \d{4}|· 今天|后台采集中|开机自启|屏幕常亮|常亮|^\s*数据 \S+') 'overview shows minimal header, cards, rankings and screen-on time stats (no data path line)'
     $kb = @(& $Exe --once --data-dir $testHome --width 100 --height 30 --view keyboard | Out-String -Stream)
     $kbText = $kb -join "`n"
     Write-Check ($kb.Count -eq 30 -and $kbText -match '第 1 / 2 页' -and $kbText -match 'LeftShift' -and $kbText -match 'Space') 'keyboard view page 1 fits 100x30'

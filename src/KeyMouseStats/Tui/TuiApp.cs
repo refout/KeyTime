@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using KeyMouseStats.Core;
@@ -187,7 +188,6 @@ public static class TuiApp
             _model.StatsExists = load.Exists;
             _model.StatsMtime = load.LastWriteTime;
             _model.StatsError = load.Error;
-            _model.DataFilePath = _paths.FileForDate(date);
 
             _model.AutoStartEnabled = AutoStart.IsEnabled();
             string? dataDirArg = _paths.UsesDefaultHome ? null : _paths.Home;
@@ -269,6 +269,9 @@ public static class TuiApp
                 case ConsoleKey.R:
                 case ConsoleKey.F5:
                     RefreshKey();
+                    break;
+                case ConsoleKey.O:
+                    OpenDataDirectory();
                     break;
                 case ConsoleKey.T:
                     GoToday();
@@ -371,6 +374,29 @@ public static class TuiApp
             catch (Exception ex)
             {
                 ShowToast("导出失败：" + ex.Message, error: true, durationMs: 5000);
+            }
+        }
+
+        private void OpenDataDirectory()
+        {
+            try
+            {
+                Directory.CreateDirectory(_paths.DataDir);
+                string date = _model.SelectedDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                string file = _paths.FileForDate(date);
+                string args = File.Exists(file)
+                    ? "/select,\"" + file + "\""
+                    : "\"" + _paths.DataDir + "\"";
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = "explorer.exe",
+                    Arguments = args,
+                    UseShellExecute = true,
+                });
+            }
+            catch (Exception ex)
+            {
+                ShowToast("打开目录失败：" + ex.Message, error: true, durationMs: 5000);
             }
         }
 

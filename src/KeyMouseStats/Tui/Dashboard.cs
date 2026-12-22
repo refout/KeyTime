@@ -21,7 +21,6 @@ public sealed class TuiModel
     public bool ToastError { get; set; }
     public DateTime Now { get; set; } = DateTime.Now;
     public bool Interactive { get; set; } = true;
-    public string DataFilePath { get; set; } = "";
 }
 
 public readonly record struct TuiRenderInfo(bool TooSmall, int KeysPerPage, int TotalKeyPages, int KeyPage);
@@ -534,6 +533,7 @@ public static class Dashboard
                 if (extraKey != null) x = PutHint(s, x, hintY, limit, extraKey, extraLabel ?? "");
                 x = PutHint(s, x, hintY, limit, "A", autoHint.Label, autoHint.Style, autoHint.Style);
                 x = PutHint(s, x, hintY, limit, "E", "导出");
+                x = PutHint(s, x, hintY, limit, "O", "打开目录");
                 PutHint(s, x, hintY, limit, "T", "今天");
             }
             else
@@ -544,6 +544,7 @@ public static class Dashboard
                 x = PutHint(s, x, hintY, limit, "A", autoHint.Label, autoHint.Style, autoHint.Style);
                 x = PutHint(s, x, hintY, limit, "E", "导出");
                 x = PutHint(s, x, hintY, limit, "R", "刷新");
+                x = PutHint(s, x, hintY, limit, "O", "打开目录");
                 PutHint(s, x, hintY, limit, "T", "今天");
             }
         }
@@ -552,14 +553,6 @@ public static class Dashboard
         {
             Style toastStyle = m.ToastError ? Style.Red : Style.Green;
             s.PutAligned(2, w - 4, infoY, " " + m.Toast, toastStyle, false);
-        }
-        else
-        {
-            int x = 2;
-            x = s.Put(x, infoY, " 数据 ", Style.Dim);
-            int remaining = w - 4 - (x - 2);
-            string path = MiddleEllipsis(m.DataFilePath, Math.Max(10, remaining));
-            s.Put(x, infoY, path, Style.Dim);
         }
     }
 
@@ -574,28 +567,6 @@ public static class Dashboard
             nx = s.Put(nx + 1, y, label, labelStyle ?? Style.Dim);
         }
         return nx + 3;
-    }
-
-    private static string MiddleEllipsis(string text, int maxWidth)
-    {
-        if (maxWidth <= 0) return "";
-        if (Screen.DisplayWidth(text) <= maxWidth) return text;
-        if (maxWidth <= 3) return Screen.Truncate(text, maxWidth);
-
-        // Keep the tail (file name), which is the informative part of a path.
-        int budget = maxWidth - 3;
-        var tail = new List<char>();
-        int used = 0;
-        for (int i = text.Length - 1; i >= 0; i--)
-        {
-            char c = text[i];
-            int cw = Screen.CharWidth(c);
-            if (used + cw > budget) break;
-            tail.Add(c);
-            used += cw;
-        }
-        tail.Reverse();
-        return "..." + new string(tail.ToArray());
     }
 
     // ================================================================== helpers
