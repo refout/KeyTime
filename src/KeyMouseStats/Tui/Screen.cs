@@ -177,18 +177,18 @@ public sealed class Screen
         if (w < 2 || h < 2) return;
         if (w == 2)
         {
-            Put(x, y, "╭╮", borderStyle);
-            Put(x, y + h - 1, "╰╯", borderStyle);
+            Put(x, y, "┌┐", borderStyle);
+            Put(x, y + h - 1, "└┘", borderStyle);
             for (int row = 1; row < h - 1; row++) Put(x, y + row, "││", borderStyle);
             return;
         }
 
         Fill(x + 1, y, w - 2, '─', borderStyle);
         Fill(x + 1, y + h - 1, w - 2, '─', borderStyle);
-        Put(x, y, "╭", borderStyle);
-        Put(x + w - 1, y, "╮", borderStyle);
-        Put(x, y + h - 1, "╰", borderStyle);
-        Put(x + w - 1, y + h - 1, "╯", borderStyle);
+        Put(x, y, "┌", borderStyle);
+        Put(x + w - 1, y, "┐", borderStyle);
+        Put(x, y + h - 1, "└", borderStyle);
+        Put(x + w - 1, y + h - 1, "┘", borderStyle);
 
         for (int row = 1; row < h - 1; row++)
         {
@@ -211,7 +211,7 @@ public sealed class Screen
                 {
                     Fill(tailStart, y, x + w - 1 - tailStart, '─', borderStyle);
                 }
-                Put(x + w - 1, y, "╮", borderStyle);
+                Put(x + w - 1, y, "┐", borderStyle);
             }
         }
     }
