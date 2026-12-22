@@ -97,7 +97,12 @@ public static class ConsoleBridge
             IntPtr inHandle = NativeMethods.GetStdHandle(NativeMethods.STD_INPUT_HANDLE);
             if (NativeMethods.GetConsoleMode(inHandle, out uint inMode))
             {
-                NativeMethods.SetConsoleMode(inHandle, inMode & ~NativeMethods.ENABLE_VIRTUAL_TERMINAL_INPUT);
+                // Also disable QuickEdit so clicking/dragging in the window cannot enter selection
+                // mode (which prefixes the title with "选择" and freezes TUI rendering).
+                inMode &= ~NativeMethods.ENABLE_VIRTUAL_TERMINAL_INPUT;
+                inMode |= NativeMethods.ENABLE_EXTENDED_FLAGS;
+                inMode &= ~NativeMethods.ENABLE_QUICK_EDIT_MODE;
+                NativeMethods.SetConsoleMode(inHandle, inMode);
             }
         }
         catch

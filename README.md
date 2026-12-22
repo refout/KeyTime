@@ -227,7 +227,7 @@ NativeAOT 兼容性要点：`PublishAot=true`、`WinExe` 子系统、`InvariantG
 - `KEYTIME_TEST_ISOLATE=1`：忽略真实系统钩子送入的输入，仅统计 `SIMULATE` 事件，避免在活跃桌面上跑测试时被真实键鼠干扰；
 - `KEYTIME_COUNT_INJECTED=1`：允许统计注入输入事件。
 
-> 实现备注：TUI 只对输出句柄开启 `ENABLE_VIRTUAL_TERMINAL_PROCESSING`，并在交互启动时显式清除输入句柄的 `ENABLE_VIRTUAL_TERMINAL_INPUT`。后者若开启，Windows Terminal/conhost 会把方向键转换成 `ESC` 序列，导致 `Console.ReadKey` 返回 `Key=None` 及错位的 `KeyChar`（曾出现左右键都变成“减日期”的问题）。
+> 实现备注：TUI 只对输出句柄开启 `ENABLE_VIRTUAL_TERMINAL_PROCESSING`，并在交互启动时显式清除输入句柄的 `ENABLE_VIRTUAL_TERMINAL_INPUT`。后者若开启，Windows Terminal/conhost 会把方向键转换成 `ESC` 序列，导致 `Console.ReadKey` 返回 `Key=None` 及错位的 `KeyChar`（曾出现左右键都变成“减日期”的问题）。同时 TUI 会关闭当前控制台窗口的“快速编辑模式（QuickEdit）”，避免鼠标点击/拖选时标题栏出现“选择 KeyTime”前缀并暂停界面刷新。
 
 > 说明：本次开发环境处于断开的会话（`quser` 状态 `Disc`），无法用真实物理键鼠/SendInput 触发系统钩子回调；因此自动化测试通过 `SIMULATE` 路径验证计数、落盘、导出和 TUI，并检查了系统钩子安装成功。真实桌面会话中的物理输入回调路径与交互式 TUI 的 `AttachConsole`/`ReadKey` 路径尚未在该断开会话下人工验证。
 

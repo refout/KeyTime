@@ -54,6 +54,8 @@ internal static class NativeMethods
     public const int FILE_TYPE_CHAR = 0x0002;
     public const uint ENABLE_VIRTUAL_TERMINAL_PROCESSING = 0x0004;
     public const uint ENABLE_VIRTUAL_TERMINAL_INPUT = 0x0200;
+    public const uint ENABLE_QUICK_EDIT_MODE = 0x0040;
+    public const uint ENABLE_EXTENDED_FLAGS = 0x0080;
 
     public static readonly Guid GuidConsoleDisplayState = new("6FE69556-704A-47A0-8F24-C28D936FDA47");
 
