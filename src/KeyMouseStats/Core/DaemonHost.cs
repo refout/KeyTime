@@ -14,7 +14,6 @@ public sealed class DaemonHost
 {
     private const double IdleThresholdSeconds = 60.0;
     private const double FlushIntervalSeconds = 2.0;
-    private const double KeepAwakeRefreshSeconds = 15.0;
     private const uint TimerId = 1;
     private const uint TimerIntervalMs = 400;
 
@@ -26,7 +25,6 @@ public sealed class DaemonHost
     private readonly bool _testForceUnlocked;
     private readonly bool _testIsolateInput;
     private bool _simulatingInput;
-    private readonly object _keepLock = new();
 
     private Mutex? _mutex;
     private DailyStats _stats = new();
@@ -49,14 +47,6 @@ public sealed class DaemonHost
 
     private int _wheelVerticalRemainder;
     private int _wheelHorizontalRemainder;
-
-    // Keep-awake state shared with the IPC thread.
-    private int _keepStep;
-    private int _keepMode = KeepAwakeMode.Off;
-    private DateTime _keepUntilUtc;
-    private bool _keepAwakeApplied;
-    private DateTime _lastKeepAwakeApplyUtc = DateTime.MinValue;
-    private bool _keepAwakeCallFailedLogged;
 
     private int _flushRequested;
     private int _shutdownRequested;
@@ -267,10 +257,6 @@ public sealed class DaemonHost
             NativeMethods.UnregisterPowerSettingNotification(_powerNotify);
             _powerNotify = IntPtr.Zero;
         }
-
-        // Release any display/sleep request held by this thread.
-        NativeMethods.SetThreadExecutionState(NativeMethods.ES_CONTINUOUS);
-        _keepAwakeApplied = false;
 
         if (_dirty || !File.Exists(_paths.FileForDate(_stats.Date)))
         {
@@ -507,8 +493,6 @@ public sealed class DaemonHost
             OnSecond(now);
         }
 
-        UpdateKeepAwake(now);
-
         if (Interlocked.Exchange(ref _flushRequested, 0) != 0)
         {
             TryFlush(now);
@@ -550,11 +534,6 @@ public sealed class DaemonHost
         else
         {
             _stats.ScreenOffSeconds++;
-        }
-
-        if (_keepAwakeApplied)
-        {
-            _stats.KeepAwakeSeconds++;
         }
 
         _dirty = true;
@@ -603,46 +582,6 @@ public sealed class DaemonHost
         StatsStore.SaveAtomic(_paths, _stats);
         _dirty = false;
         _lastFlush = now;
-    }
-
-    private void UpdateKeepAwake(DateTime now)
-    {
-        bool requested;
-        lock (_keepLock)
-        {
-            if (_keepMode == KeepAwakeMode.Timed && DateTime.UtcNow >= _keepUntilUtc)
-            {
-                _keepMode = KeepAwakeMode.Off;
-                _keepStep = 0;
-            }
-            requested = _keepMode != KeepAwakeMode.Off;
-        }
-
-        bool paused = !_testForceUnlocked && (_desktopLocked || _disconnected);
-        bool desired = requested && !paused;
-        double sinceApply = (now - _lastKeepAwakeApplyUtc).TotalSeconds;
-
-        if (desired != _keepAwakeApplied || (desired && sinceApply >= KeepAwakeRefreshSeconds))
-        {
-            uint flags = NativeMethods.ES_CONTINUOUS;
-            if (desired) flags |= NativeMethods.ES_SYSTEM_REQUIRED | NativeMethods.ES_DISPLAY_REQUIRED;
-
-            uint result = NativeMethods.SetThreadExecutionState(flags);
-            _lastKeepAwakeApplyUtc = now;
-            if (desired && result == 0)
-            {
-                if (!_keepAwakeCallFailedLogged)
-                {
-                    DaemonLog.Write(_paths, "SetThreadExecutionState failed: " + Marshal.GetLastWin32Error());
-                    _keepAwakeCallFailedLogged = true;
-                }
-            }
-            else
-            {
-                if (result != 0) _keepAwakeCallFailedLogged = false;
-                _keepAwakeApplied = desired;
-            }
-        }
     }
 
     // ------------------------------------------------------------------ session / power events
@@ -748,24 +687,6 @@ public sealed class DaemonHost
             return HandleSimulate(raw);
         }
 
-        if (command == "KEEP_AWAKE_CYCLE")
-        {
-            lock (_keepLock)
-            {
-                _keepStep = (_keepStep + 1) % KeepAwakePolicy.StepCount;
-                ApplyStepLocked(_keepStep);
-            }
-            return "OK\n" + BuildStatus();
-        }
-
-        if (command.StartsWith("KEEP_AWAKE ", StringComparison.Ordinal))
-        {
-            string spec = raw.Trim()[(raw.Trim().IndexOf(' ') + 1)..].Trim().ToLowerInvariant();
-            if (SetKeepAwakeSpec(spec))
-                return "OK\n" + BuildStatus();
-            return "ERR=invalid keep-awake value (use off, on, cycle, 30m, 1h, 45s ...)";
-        }
-
         return "ERR=unknown command";
     }
 
@@ -858,78 +779,12 @@ public sealed class DaemonHost
         return "OK";
     }
 
-    private bool SetKeepAwakeSpec(string spec)
-    {
-        lock (_keepLock)
-        {
-            switch (spec)
-            {
-                case "off":
-                case "0":
-                    _keepStep = 0;
-                    ApplyStepLocked(0);
-                    return true;
-                case "on":
-                case "forever":
-                    _keepStep = 4;
-                    ApplyStepLocked(4);
-                    return true;
-                case "cycle":
-                    _keepStep = (_keepStep + 1) % KeepAwakePolicy.StepCount;
-                    ApplyStepLocked(_keepStep);
-                    return true;
-            }
-
-            if (!KeepAwakePolicy.TryParseDuration(spec, out int seconds)) return false;
-
-            _keepStep = seconds == 1800 ? 1 : seconds == 3600 ? 2 : seconds == 7200 ? 3 : 1;
-            _keepMode = KeepAwakeMode.Timed;
-            _keepUntilUtc = DateTime.UtcNow.AddSeconds(seconds);
-            return true;
-        }
-    }
-
-    private void ApplyStepLocked(int step)
-    {
-        var (mode, seconds) = KeepAwakePolicy.ForStep(step);
-        _keepMode = mode;
-        _keepUntilUtc = mode == KeepAwakeMode.Timed ? DateTime.UtcNow.AddSeconds(seconds) : default;
-    }
-
     private string BuildStatus()
     {
-        int mode;
-        int remaining = 0;
-        int step;
-        lock (_keepLock)
-        {
-            if (_keepMode == KeepAwakeMode.Timed)
-            {
-                double left = (_keepUntilUtc - DateTime.UtcNow).TotalSeconds;
-                if (left <= 0)
-                {
-                    _keepMode = KeepAwakeMode.Off;
-                    _keepStep = 0;
-                }
-                else
-                {
-                    remaining = (int)Math.Ceiling(left);
-                }
-            }
-            mode = _keepMode;
-            step = _keepStep;
-        }
-
-        var (nextMode, nextSeconds) = KeepAwakePolicy.ForStep(step + 1);
-
-        var sb = new StringBuilder(160);
+        var sb = new StringBuilder(96);
         sb.Append("RUNNING=1\n");
         sb.Append("PID=").Append(Environment.ProcessId).Append('\n');
-        sb.Append("TODAY=").Append(_stats.Date).Append('\n');
-        sb.Append("KEEP_AWAKE_MODE=").Append(mode).Append('\n');
-        sb.Append("KEEP_AWAKE_REMAINING=").Append(remaining).Append('\n');
-        sb.Append("KEEP_AWAKE_NEXT_MODE=").Append(nextMode).Append('\n');
-        sb.Append("KEEP_AWAKE_NEXT_SECONDS=").Append(nextSeconds);
+        sb.Append("TODAY=").Append(_stats.Date);
         return sb.ToString();
     }
 }

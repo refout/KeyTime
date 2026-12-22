@@ -40,11 +40,6 @@ internal static class NativeMethods
     public const uint LLKHF_INJECTED = 0x10;
     public const uint LLMHF_INJECTED = 0x01;
 
-    // ---- Execution state ----
-    public const uint ES_SYSTEM_REQUIRED = 0x00000001;
-    public const uint ES_DISPLAY_REQUIRED = 0x00000002;
-    public const uint ES_CONTINUOUS = 0x80000000;
-
     // ---- Console ----
     public const int ATTACH_PARENT_PROCESS = -1;
     public const int STD_INPUT_HANDLE = -10;
@@ -171,9 +166,6 @@ internal static class NativeMethods
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool UnregisterPowerSettingNotification(IntPtr handle);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    public static extern uint SetThreadExecutionState(uint esFlags);
 
     [DllImport("user32.dll", SetLastError = true)]
     public static extern IntPtr OpenInputDesktop(uint dwFlags, [MarshalAs(UnmanagedType.Bool)] bool fInherit, uint dwDesiredAccess);

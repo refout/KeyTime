@@ -108,7 +108,7 @@ public static class Dashboard
             new Card("滚轮滚动", Style.Yellow, $"{StatsText.Number(totalWheel)} 格",
                 emptySub ?? $"上 {StatsText.Number(DailyStats.Get(stats.Wheel, "Up"))}·下 {StatsText.Number(DailyStats.Get(stats.Wheel, "Down"))}·横 {StatsText.Number(DailyStats.Get(stats.Wheel, "Left") + DailyStats.Get(stats.Wheel, "Right"))}"),
             new Card("活跃时长", Style.Green, StatsText.Duration(stats.ActiveSeconds),
-                emptySub ?? $"点亮 {StatsText.Duration(stats.ScreenOnSeconds)}·活跃 {activePct:F0}%"),
+                emptySub ?? $"亮屏 {StatsText.Duration(stats.ScreenOnSeconds)}·活跃 {activePct:F0}%"),
         };
 
         if (fourAcross)
@@ -140,8 +140,9 @@ public static class Dashboard
         int secHeaderY = divider1 + 1;
         int contentY = secHeaderY + 1;
 
-        // Vertical split between left and right columns.
-        for (int y = secHeaderY; y <= contentY + k + 4; y++)
+        // Vertical split only between the keyboard and mouse blocks; the time block below spans full width.
+        int divider2 = contentY + k;
+        for (int y = secHeaderY; y < divider2; y++)
         {
             s.Put(sepX, y, "│", Style.Border);
         }
@@ -155,10 +156,9 @@ public static class Dashboard
         RenderTopKeys(s, 2, contentY, leftW, k, sorted, totalKeys);
         RenderMouseBlock(s, rightX, contentY, rightW, k, stats);
 
-        int divider2 = contentY + k;
         s.Separator(divider2);
         int timeHeaderY = divider2 + 1;
-        RenderTimeBlock(s, m, 2, leftW, rightX, rightW, sepX, timeHeaderY);
+        RenderTimeBlock(s, m, 2, w - 4, timeHeaderY);
 
         RenderFooter(s, m, keyboardView: false);
         return new TuiRenderInfo(false, k, 1, 0);
@@ -171,11 +171,15 @@ public static class Dashboard
         if (Screen.DisplayWidth(card.Value) < width - 4)
         {
             int vx = x + 2 + Screen.DisplayWidth(card.Value);
-            // Color the trailing unit ("次", "格") dimmer when it fits.
-            int unitStart = vx - 3; // " 次" / " 格" is one space + one double-width glyph
-            if (unitStart > x + 2)
+            // Color the trailing unit (" 次" / " 格") dimmer when it fits; durations ("1h 06m") keep their original text.
+            bool hasCjkUnit = card.Value.Length > 2 && card.Value[^2] == ' ' && (card.Value[^1] == '次' || card.Value[^1] == '格');
+            if (hasCjkUnit)
             {
-                s.Put(unitStart, y + 1, card.Value[^2..], Style.Dim);
+                int unitStart = vx - 3; // one space + one double-width glyph
+                if (unitStart > x + 2)
+                {
+                    s.Put(unitStart, y + 1, card.Value[^2..], Style.Dim);
+                }
             }
         }
         s.PutAligned(x + 2, width - 3, y + 2, card.Sub, Style.Dim, false);
@@ -328,95 +332,64 @@ public static class Dashboard
         s.PutAligned(cx, pctW, y, string.Create(CultureInfo.InvariantCulture, $"{pct,3}%"), Style.Dim, true);
     }
 
-    private static void RenderTimeBlock(Screen s, TuiModel m, int leftX, int leftW, int rightX, int rightW, int sepX, int headerY)
+    private static void RenderTimeBlock(Screen s, TuiModel m, int x, int width, int headerY)
     {
         var stats = m.Stats;
-        s.Put(leftX, headerY, " 时长统计", Style.Title);
-        s.Put(rightX, headerY, " 屏幕常亮", Style.Title);
+        s.Put(x, headerY, " 时长统计", Style.Title);
 
         double activePct = stats.ScreenOnSeconds > 0 ? Math.Clamp(stats.ActiveSeconds * 100.0 / stats.ScreenOnSeconds, 0, 100) : 0;
         int y1 = headerY + 1;
         int y2 = headerY + 2;
         int y3 = headerY + 3;
 
-        // Left column: screen / active / idle / locked time.
-        int cx = leftX;
-        cx = s.Put(cx, y1, " 屏幕点亮 ", Style.Dim);
+        // Row 1: screen-on time is the headline number, followed by active / idle / locked splits.
+        int cx = x;
+        cx = s.Put(cx, y1, " 亮屏时间 ", Style.Dim);
         cx = s.Put(cx, y1, StatsText.Duration(stats.ScreenOnSeconds), Style.White);
         cx = s.Put(cx, y1, "   活跃 ", Style.Dim);
         cx = s.Put(cx, y1, StatsText.Duration(stats.ActiveSeconds), Style.Green);
         s.Put(cx, y1, string.Create(CultureInfo.InvariantCulture, $" ({activePct:F0}%)"), Style.Dim);
 
-        cx = leftX;
-        cx = s.Put(cx, y2, " 空闲 ", Style.Dim);
-        cx = s.Put(cx, y2, StatsText.Duration(stats.IdleSeconds), Style.White);
-        cx = s.Put(cx, y2, "   锁屏/离开 ", Style.Dim);
-        cx = s.Put(cx, y2, StatsText.Duration(stats.LockedSeconds), Style.White);
-        if (stats.ScreenOffSeconds > 0 && cx + 8 < leftX + leftW)
+        cx = s.Put(cx, y1, "   空闲 ", Style.Dim);
+        cx = s.Put(cx, y1, StatsText.Duration(stats.IdleSeconds), Style.White);
+        cx = s.Put(cx, y1, "   锁屏/离开 ", Style.Dim);
+        cx = s.Put(cx, y1, StatsText.Duration(stats.LockedSeconds), Style.White);
+        if (stats.ScreenOffSeconds > 0 && cx + 8 < x + width)
         {
-            cx = s.Put(cx, y2, "   熄屏 ", Style.Dim);
-            s.Put(cx, y2, StatsText.Duration(stats.ScreenOffSeconds), Style.White);
+            cx = s.Put(cx, y1, "   熄屏 ", Style.Dim);
+            s.Put(cx, y1, StatsText.Duration(stats.ScreenOffSeconds), Style.White);
         }
 
-        int barW = Math.Max(4, leftW - 16);
+        // Row 2: active ratio bar across the full width.
+        int barW = Math.Max(4, width - 12);
         int blocks = (int)Math.Round(activePct * barW / 100.0);
         blocks = Math.Clamp(blocks, 0, barW);
-        cx = s.Put(leftX, y3, " 活跃率 ", Style.Dim);
-        s.Fill(cx, y3, blocks, '█', Style.BarTime);
-        s.Fill(cx + blocks, y3, barW - blocks, '░', Style.Track);
-        s.Put(cx + barW + 1, y3, string.Create(CultureInfo.InvariantCulture, $"{activePct,3:F0}%"), Style.Green);
+        cx = s.Put(x, y2, " 活跃率 ", Style.Dim);
+        s.Fill(cx, y2, blocks, '█', Style.BarTime);
+        s.Fill(cx + blocks, y2, barW - blocks, '░', Style.Track);
+        s.Put(cx + barW + 1, y2, string.Create(CultureInfo.InvariantCulture, $"{activePct,3:F0}%"), Style.Green);
 
-        // Right column: keep-awake state.
-        KeepAwakeInfo info = m.Daemon?.KeepAwake ?? new KeepAwakeInfo(KeepAwakeMode.Off, 0, KeepAwakeMode.Timed, 1800);
-        if (m.Daemon == null)
+        // Row 3: first / last input times, or a quiet empty-state line.
+        if (stats.FirstInputAt != null || stats.LastInputAt != null)
         {
-            info = new KeepAwakeInfo(KeepAwakeMode.Off, 0, KeepAwakeMode.Timed, 1800);
-        }
-
-        int rx = rightX;
-        rx = s.Put(rx, y1, " 状态 ", Style.Dim);
-        if (!info.IsActive)
-        {
-            rx = s.Put(rx, y1, " 关闭 ", Style.BadgeOff);
-            s.Put(rx + 1, y1, "未阻止息屏 / 睡眠", Style.Dim);
-        }
-        else if (info.IsTimed)
-        {
-            rx = s.Put(rx, y1, " 限时 ", Style.BadgeWarn);
-            s.Put(rx + 1, y1, "剩余 ", Style.Dim);
-            s.Put(rx + 6, y1, StatsText.Clock(info.RemainingSeconds), Style.Yellow);
+            cx = s.Put(x, y3, " 首次输入 ", Style.Dim);
+            cx = s.Put(cx, y3, TimeOfDay(stats.FirstInputAt), Style.White);
+            cx = s.Put(cx, y3, "   最近输入 ", Style.Dim);
+            cx = s.Put(cx, y3, TimeOfDay(stats.LastInputAt), Style.White);
+            if (cx + 14 < x + width)
+            {
+                cx = s.Put(cx, y3, "   后台运行 ", Style.Dim);
+                s.Put(cx, y3, StatsText.Duration(stats.RuntimeSeconds), Style.White);
+            }
         }
         else
         {
-            rx = s.Put(rx, y1, " 常开 ", Style.BadgeOn);
-            s.Put(rx + 1, y1, "持续阻止息屏与睡眠", Style.Green);
+            s.Put(x, y3, " 今日暂无输入记录", Style.Dim);
         }
-
-        string line2;
-        if (m.Daemon == null)
-        {
-            line2 = $"今日常亮累计 {StatsText.Duration(stats.KeepAwakeSeconds)} · 后台未运行";
-        }
-        else if (info.IsTimed)
-        {
-            string until = DateTime.Now.AddSeconds(info.RemainingSeconds).ToString("HH:mm", CultureInfo.InvariantCulture);
-            line2 = $"至 {until} · 今日常亮累计 {StatsText.Duration(stats.KeepAwakeSeconds)}";
-        }
-        else if (info.Mode == KeepAwakeMode.On)
-        {
-            line2 = $"今日常亮累计 {StatsText.Duration(stats.KeepAwakeSeconds)} · 按 K 关闭";
-        }
-        else
-        {
-            line2 = $"今日常亮累计 {StatsText.Duration(stats.KeepAwakeSeconds)} · 按 K 开启";
-        }
-        s.PutAligned(rightX, rightW, y2, " " + line2, Style.Dim, false);
-
-        string hint = info.IsActive
-            ? $" 按 K 切换 → {info.NextLabel}"
-            : " K 切换：关 / 30分 / 1时 / 2时 / 常开";
-        s.PutAligned(rightX, rightW, y3, hint, Style.Dim, false);
     }
+
+    private static string TimeOfDay(string? timestamp)
+        => timestamp != null && timestamp.Length >= 8 ? timestamp[^8..] : "—";
 
     // ================================================================== keyboard detail view
 
@@ -559,7 +532,6 @@ public static class Dashboard
                 x = PutHint(s, x, hintY, limit, "←/→", "日期");
                 x = PutHint(s, x, hintY, limit, "Tab", "返回总览");
                 if (extraKey != null) x = PutHint(s, x, hintY, limit, extraKey, extraLabel ?? "");
-                x = PutHint(s, x, hintY, limit, "K", "屏幕常亮");
                 x = PutHint(s, x, hintY, limit, "A", autoHint.Label, autoHint.Style, autoHint.Style);
                 x = PutHint(s, x, hintY, limit, "E", "导出");
                 PutHint(s, x, hintY, limit, "T", "今天");
@@ -569,7 +541,6 @@ public static class Dashboard
                 x = PutHint(s, x, hintY, limit, "Q", "退出");
                 x = PutHint(s, x, hintY, limit, "←/→", "日期");
                 x = PutHint(s, x, hintY, limit, "Tab", "全部按键");
-                x = PutHint(s, x, hintY, limit, "K", "屏幕常亮");
                 x = PutHint(s, x, hintY, limit, "A", autoHint.Label, autoHint.Style, autoHint.Style);
                 x = PutHint(s, x, hintY, limit, "E", "导出");
                 x = PutHint(s, x, hintY, limit, "R", "刷新");

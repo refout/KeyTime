@@ -260,9 +260,6 @@ public static class TuiApp
                 case ConsoleKey.PageDown:
                     if (_model.View == 1) PageKeys(1);
                     break;
-                case ConsoleKey.K:
-                    CycleKeepAwake();
-                    break;
                 case ConsoleKey.A:
                     ToggleAutoStart();
                     break;
@@ -333,41 +330,6 @@ public static class TuiApp
                 _model.KeyPage = next;
                 _needsRender = true;
             }
-        }
-
-        private void CycleKeepAwake()
-        {
-            if (_model.Daemon == null)
-            {
-                Ipc.TryStartDaemon(_paths, wait: true);
-                Refresh(tryStart: false);
-            }
-            if (_model.Daemon == null)
-            {
-                ShowToast("后台采集未运行，无法设置屏幕常亮", error: true);
-                return;
-            }
-
-            string? response = Ipc.Send("KEEP_AWAKE_CYCLE", _paths, 700);
-            if (response == null)
-            {
-                ShowToast("操作失败：后台采集无响应", error: true);
-                Refresh(tryStart: false);
-                return;
-            }
-
-            var status = Ipc.GetStatus(_paths, 400);
-            if (status != null) _model.Daemon = status;
-            var info = status?.KeepAwake ?? new KeepAwakeInfo(KeepAwakeMode.Off, 0, KeepAwakeMode.Timed, 1800);
-
-            string message = info.Mode switch
-            {
-                KeepAwakeMode.Timed => $"屏幕常亮已开启：剩余 {StatsText.Clock(info.RemainingSeconds)}（按 K 可继续切换）",
-                KeepAwakeMode.On => "屏幕常亮已开启：常开，不自动息屏或睡眠",
-                _ => "屏幕常亮已关闭",
-            };
-            Refresh(tryStart: false); // refresh stats while preserving the toast below
-            ShowToast(message, durationMs: 3200);
         }
 
         private void ToggleAutoStart()

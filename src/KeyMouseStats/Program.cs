@@ -35,7 +35,6 @@ internal static class Program
     {
         string? dataDir = null;
         string? mode = null;
-        string? keepAwakeArg = null;
         string exportFormat = "csv";
         string? outPath = null;
         DateOnly? date = null;
@@ -87,10 +86,6 @@ internal static class Program
                     break;
                 case "--where":
                     SetMode(ref mode, "where");
-                    break;
-                case "--keep-awake":
-                    SetMode(ref mode, "keep-awake");
-                    keepAwakeArg = NextValue(arg);
                     break;
                 case "--export":
                     SetMode(ref mode, "export");
@@ -196,8 +191,6 @@ internal static class Program
             case "autostart-status":
                 PrintAutoStart();
                 return 0;
-            case "keep-awake":
-                return SetKeepAwake(paths, keepAwakeArg ?? "");
             case "export":
                 return ExportData(paths, date ?? DateOnly.FromDateTime(DateTime.Now), exportFormat, outPath);
             case "where":
@@ -236,21 +229,6 @@ internal static class Program
             : "后台采集：未运行");
         PrintAutoStartCore();
         Console.Out.WriteLine($"数据目录：{paths.Home}");
-        if (status != null)
-        {
-            var ka = status.KeepAwake;
-            string kaText = ka.Mode switch
-            {
-                KeepAwakeMode.Timed => $"限时（剩余 {StatsText.Clock(ka.RemainingSeconds)}）",
-                KeepAwakeMode.On => "常开",
-                _ => "关闭",
-            };
-            Console.Out.WriteLine($"屏幕常亮：{kaText}");
-        }
-        else
-        {
-            Console.Out.WriteLine("屏幕常亮：后台未运行");
-        }
 
         Console.Out.WriteLine();
         Console.Out.WriteLine($"── {StatsText.HumanDate(date)} ──");
@@ -263,11 +241,10 @@ internal static class Program
         Console.Out.WriteLine($"滚轮滚动：{StatsText.Number(stats.TotalWheelNotches)} 格（上 {DailyStats.Get(stats.Wheel, "Up")} · 下 {DailyStats.Get(stats.Wheel, "Down")} · 左 {DailyStats.Get(stats.Wheel, "Left")} · 右 {DailyStats.Get(stats.Wheel, "Right")}）");
         Console.Out.WriteLine($"输入事件合计：{StatsText.Number(stats.TotalInputEvents)}");
         double activePct = stats.ScreenOnSeconds > 0 ? Math.Clamp(stats.ActiveSeconds * 100.0 / stats.ScreenOnSeconds, 0, 100) : 0;
-        Console.Out.WriteLine($"屏幕点亮：{StatsText.DurationLong(stats.ScreenOnSeconds)}");
+        Console.Out.WriteLine($"亮屏时间：{StatsText.DurationLong(stats.ScreenOnSeconds)}");
         Console.Out.WriteLine($"活跃时长：{StatsText.DurationLong(stats.ActiveSeconds)}（活跃率 {activePct:F1}%）");
         Console.Out.WriteLine($"空闲时长：{StatsText.DurationLong(stats.IdleSeconds)}");
         Console.Out.WriteLine($"锁屏/离开：{StatsText.DurationLong(stats.LockedSeconds)}" + (stats.ScreenOffSeconds > 0 ? $" · 熄屏 {StatsText.DurationLong(stats.ScreenOffSeconds)}" : ""));
-        Console.Out.WriteLine($"常亮累计：{StatsText.DurationLong(stats.KeepAwakeSeconds)}");
         if (stats.FirstInputAt != null) Console.Out.WriteLine($"首次输入：{stats.FirstInputAt}");
         if (stats.LastInputAt != null) Console.Out.WriteLine($"最近输入：{stats.LastInputAt}");
         Console.Out.WriteLine(load.Exists
@@ -351,52 +328,6 @@ internal static class Program
         }
     }
 
-    private static int SetKeepAwake(AppPaths paths, string spec)
-    {
-        if (string.IsNullOrWhiteSpace(spec))
-        {
-            Console.Error.WriteLine("用法：KeyMouseStats.exe --keep-awake <off|on|cycle|30m|1h|45s>");
-            return 2;
-        }
-
-        if (!Ipc.IsDaemonRunning(paths, 250))
-        {
-            if (!Ipc.TryStartDaemon(paths, wait: true))
-            {
-                Console.Error.WriteLine("后台采集未运行，且启动失败；请查看 " + paths.LogFile);
-                return 1;
-            }
-        }
-
-        string? response = Ipc.Send("KEEP_AWAKE " + spec, paths, 800);
-        if (response == null)
-        {
-            Console.Error.WriteLine("操作失败：后台采集无响应。");
-            return 1;
-        }
-        if (response.StartsWith("ERR=", StringComparison.Ordinal))
-        {
-            Console.Error.WriteLine("操作失败：" + response[4..]);
-            return 2;
-        }
-
-        var status = Ipc.GetStatus(paths, 400);
-        if (status != null)
-        {
-            var ka = status.KeepAwake;
-            string text = ka.Mode switch
-            {
-                KeepAwakeMode.Timed => $"限时，剩余 {StatsText.Clock(ka.RemainingSeconds)}",
-                KeepAwakeMode.On => "常开（不自动息屏或睡眠）",
-                _ => "关闭",
-            };
-            Console.Out.WriteLine("屏幕常亮：" + text);
-            return 0;
-        }
-        Console.Out.WriteLine(response);
-        return 0;
-    }
-
     private static int ExportData(AppPaths paths, DateOnly date, string format, string? outPath)
     {
         string dateText = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -452,8 +383,6 @@ KeyMouseStats {Version} — 每日键盘、鼠标与屏幕使用时长统计
   KeyMouseStats.exe --stop          停止后台采集并保存数据
   KeyMouseStats.exe --export [csv|json] [--date yyyy-MM-dd] [--out 文件]
                                     导出某天统计（默认今天、CSV）
-  KeyMouseStats.exe --keep-awake <off|on|cycle|30m|1h|45s>
-                                    控制屏幕常亮（限时 / 常开）
   KeyMouseStats.exe --install-autostart   注册当前用户登录自启并启动后台采集
   KeyMouseStats.exe --uninstall-autostart 取消登录自启
   KeyMouseStats.exe --autostart-status    查看自启注册状态
@@ -464,7 +393,6 @@ KeyMouseStats {Version} — 每日键盘、鼠标与屏幕使用时长统计
 TUI 快捷键：
   Q / Esc 退出          ←/→ 切换日期（前一天 / 后一天）    T 回到今天
   Tab / V 切换视图      总览 ⇄ 全部按键明细               ↑/↓ 翻页（明细视图）
-  K 切换屏幕常亮        关 → 30 分钟 → 1 小时 → 2 小时 → 常开 → 关
   A 开关开机自启        E 导出当前日期 CSV                R 刷新 / 重新拉起后台
   空格键、鼠标按键和滚轮都会被统计；移动鼠标本身不计数。
 

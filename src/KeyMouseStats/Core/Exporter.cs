@@ -57,7 +57,6 @@ public static class Exporter
         AppendCsv(sb, date, "duration_seconds", "idle_seconds", stats.IdleSeconds);
         AppendCsv(sb, date, "duration_seconds", "locked_seconds", stats.LockedSeconds);
         AppendCsv(sb, date, "duration_seconds", "screen_off_seconds", stats.ScreenOffSeconds);
-        AppendCsv(sb, date, "duration_seconds", "keep_awake_seconds", stats.KeepAwakeSeconds);
         AppendCsv(sb, date, "duration_seconds", "runtime_seconds", stats.RuntimeSeconds);
 
         // UTF-8 BOM helps Excel on Windows detect the encoding reliably.

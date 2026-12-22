@@ -9,7 +9,6 @@ public sealed class DaemonStatus
     public bool Running { get; init; }
     public int Pid { get; init; }
     public string Today { get; init; } = "";
-    public KeepAwakeInfo KeepAwake { get; init; }
     public string? Error { get; init; }
 }
 
@@ -79,29 +78,15 @@ public static class Ipc
         if (!map.TryGetValue("RUNNING", out var running) || running != "1") return null;
 
         int pid = 0;
-        int mode = KeepAwakeMode.Off;
-        int remaining = 0;
         int.TryParse(map.GetValueOrDefault("PID"), NumberStyles.Integer, CultureInfo.InvariantCulture, out pid);
-        int.TryParse(map.GetValueOrDefault("KEEP_AWAKE_MODE"), NumberStyles.Integer, CultureInfo.InvariantCulture, out mode);
-        int.TryParse(map.GetValueOrDefault("KEEP_AWAKE_REMAINING"), NumberStyles.Integer, CultureInfo.InvariantCulture, out remaining);
 
         return new DaemonStatus
         {
             Running = true,
             Pid = pid,
             Today = map.GetValueOrDefault("TODAY", ""),
-            KeepAwake = BuildInfo(mode, remaining, map.GetValueOrDefault("KEEP_AWAKE_NEXT_MODE"), map.GetValueOrDefault("KEEP_AWAKE_NEXT_SECONDS")),
             Error = map.GetValueOrDefault("ERROR"),
         };
-    }
-
-    private static KeepAwakeInfo BuildInfo(int mode, int remaining, string? nextModeText, string? nextSecText)
-    {
-        int nextMode = KeepAwakeMode.Off;
-        int nextSec = 0;
-        int.TryParse(nextModeText, NumberStyles.Integer, CultureInfo.InvariantCulture, out nextMode);
-        int.TryParse(nextSecText, NumberStyles.Integer, CultureInfo.InvariantCulture, out nextSec);
-        return new KeepAwakeInfo(mode, Math.Max(0, remaining), nextMode, nextSec);
     }
 
     public static bool IsDaemonRunning(AppPaths paths, int timeoutMs = 250) => GetStatus(paths, timeoutMs) != null;

@@ -104,7 +104,7 @@ try {
     $version = (& $Exe --version | Out-String).Trim()
     Write-Check ($LASTEXITCODE -eq 0 -and $version -eq 'KeyMouseStats 1.0.0') '--version prints version'
     $help = & $Exe --help | Out-String
-    Write-Check ($help -match '--daemon' -and $help -match '--keep-awake' -and $help -match '--export') '--help lists main commands'
+    Write-Check ($help -match '--daemon' -and $help -match '--status' -and $help -match '--export' -and $help -notmatch 'keep-awake|屏幕常亮') '--help lists main commands (no keep-awake feature)'
 
     Write-Host '== 2. Empty snapshot =='
     $empty = @(& $Exe --once --data-dir $testHome --width 100 --height 30 | Out-String -Stream)
@@ -147,9 +147,6 @@ try {
     $mouseTotal = 26 + 7 + 3 + 2 + 1
     $wheelTotal = 16 + 7 + 3 + 1
 
-    $ka = ConvertFrom-Status (Send-Ipc 'KEEP_AWAKE 1h')
-    Write-Check ($ka['KEEP_AWAKE_MODE'] -eq '1' -and [int]$ka['KEEP_AWAKE_REMAINING'] -ge 3590 -and [int]$ka['KEEP_AWAKE_REMAINING'] -le 3600) 'KEEP_AWAKE 1h enters timed mode with ~3600s remaining'
-
     Start-Sleep -Milliseconds 4600
     $dataFile = Join-Path $testHome 'data\2026-12-22.json'
     $json = Get-Content -LiteralPath $dataFile -Encoding UTF8 -Raw | ConvertFrom-Json
@@ -163,28 +160,15 @@ try {
     Write-Check ($sumMouse -eq $mouseTotal -and $json.mouseButtons.Left -eq 26 -and $json.mouseButtons.Right -eq 7 -and $json.mouseButtons.Middle -eq 3 -and $json.mouseButtons.X1 -eq 2 -and $json.mouseButtons.X2 -eq 1) "mouse buttons total=$sumMouse expected=$mouseTotal"
     Write-Check ($sumWheel -eq $wheelTotal -and $json.wheel.Up -eq 16 -and $json.wheel.Down -eq 7 -and $json.wheel.Right -eq 3 -and $json.wheel.Left -eq 1) "wheel notches total=$sumWheel expected=$wheelTotal (Up=16 Down=7 Right=3 Left=1)"
     Write-Check ($json.screenOnSeconds -ge 3 -and $json.activeSeconds -ge 2 -and $json.idleSeconds -ge 0 -and $json.lockedSeconds -eq 0 -and $json.screenOffSeconds -eq 0) "durations: screenOn=$($json.screenOnSeconds) active=$($json.activeSeconds) idle=$($json.idleSeconds) locked=$($json.lockedSeconds)"
-    Write-Check ($json.keepAwakeSeconds -ge 2) "keep-awake seconds accumulated: $($json.keepAwakeSeconds)"
+    Write-Check ($null -eq $json.PSObject.Properties['keepAwakeSeconds']) 'daily JSON no longer stores keep-awake seconds'
     Write-Check ($null -ne $json.firstInputAt -and $null -ne $json.lastInputAt -and $json.updatedAt -match '^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$') 'input timestamps and updatedAt persisted'
 
-    Write-Host '== 4. Keep-awake control =='
-    $cycleExpected = @(@(1, 7000), @(2, 0), @(0, 0), @(1, 1700), @(1, 3500))
-    foreach ($exp in $cycleExpected) {
-        $st = ConvertFrom-Status (Send-Ipc 'KEEP_AWAKE_CYCLE')
-        $mode = [int]$st['KEEP_AWAKE_MODE']; $rem = [int]$st['KEEP_AWAKE_REMAINING']
-        $modeOk = $mode -eq $exp[0]
-        $remOk = if ($exp[1] -eq 0) { $rem -eq 0 } else { $rem -ge $exp[1] }
-        Write-Check ($modeOk -and $remOk) "cycle -> mode=$mode remaining=$rem"
-    }
-    $bad = Send-Ipc 'KEEP_AWAKE nonsense'
-    Write-Check ($bad -like 'ERR=*') 'invalid keep-awake spec rejected'
-    $short = ConvertFrom-Status (Send-Ipc 'KEEP_AWAKE 45s')
-    Write-Check ($short['KEEP_AWAKE_MODE'] -eq '1' -and [int]$short['KEEP_AWAKE_REMAINING'] -le 45 -and [int]$short['KEEP_AWAKE_REMAINING'] -ge 40) 'explicit 45s duration accepted'
-    $off = ConvertFrom-Status (Send-Ipc 'KEEP_AWAKE off')
-    Write-Check ($off['KEEP_AWAKE_MODE'] -eq '0') 'KEEP_AWAKE off turns keep-awake off'
-
-    Write-Host '== 5. CLI status/export =='
+    Write-Host '== 4. CLI status/export =='
     $statusText = & $Exe --status --data-dir $testHome | Out-String
-    Write-Check ($LASTEXITCODE -eq 0 -and $statusText -match '后台采集：运行中' -and $statusText -match "键盘按键：$($keyTotal.ToString('N0')) 次" -and $statusText -match '屏幕常亮') '--status reports running daemon and totals'
+    Write-Check ($LASTEXITCODE -eq 0 -and $statusText -match '后台采集：运行中' -and $statusText -match "键盘按键：$($keyTotal.ToString('N0')) 次" -and $statusText -match '亮屏时间：' -and $statusText -notmatch '屏幕常亮|常亮累计') '--status reports running daemon, totals and screen-on time'
+    $helpText = & $Exe --help | Out-String
+    $kaRejected = & $Exe --keep-awake off 2>&1 | Out-String
+    Write-Check ($LASTEXITCODE -ne 0 -and $kaRejected -match '未知参数|出错') '--keep-awake option has been removed'
     $csvPath = Join-Path $testHome 'exports\smoke.csv'
     $exportOut = & $Exe --export csv --data-dir $testHome --out $csvPath | Out-String
     $csv = Get-Content -LiteralPath $csvPath -Encoding UTF8 -Raw
@@ -195,11 +179,11 @@ try {
     $exported = Get-Content -LiteralPath $jsonOutPath -Encoding UTF8 -Raw | ConvertFrom-Json
     Write-Check ($LASTEXITCODE -eq 0 -and $exported.keyboard.A -eq 25 -and $exported.wheel.Up -eq 16) '--export json writes valid snapshot'
 
-    Write-Host '== 6. TUI snapshots =='
+    Write-Host '== 5. TUI snapshots =='
     $overview = @(& $Exe --once --data-dir $testHome --width 100 --height 30 | Out-String -Stream)
     $ovText = $overview -join "`n"
     Write-Check ($overview.Count -eq 30 -and @($overview | Where-Object { (Get-DisplayWidth $_) -gt 100 }).Count -eq 0) 'overview 100x30 fits the canvas'
-    Write-Check ($ovText -match '键盘频率' -and $ovText -match ([regex]::Escape($keyTotal.ToString('N0')) + ' 次') -and $ovText -match '屏幕常亮' -and $ovText -match '\d{2}:\d{2}:\d{2}' -and $ovText -notmatch '查看 \d{4}|· 今天|后台采集中|开机自启') 'overview shows minimal header, cards, rankings and keep-awake block'
+    Write-Check ($ovText -match '键盘频率' -and $ovText -match ([regex]::Escape($keyTotal.ToString('N0')) + ' 次') -and $ovText -match '亮屏时间' -and $ovText -match '首次输入' -and $ovText -match '\d{2}:\d{2}:\d{2}' -and $ovText -notmatch '查看 \d{4}|· 今天|后台采集中|开机自启|屏幕常亮|常亮') 'overview shows minimal header, cards, rankings and screen-on time stats'
     $kb = @(& $Exe --once --data-dir $testHome --width 100 --height 30 --view keyboard | Out-String -Stream)
     $kbText = $kb -join "`n"
     Write-Check ($kb.Count -eq 30 -and $kbText -match '第 1 / 2 页' -and $kbText -match 'LeftShift' -and $kbText -match 'Space') 'keyboard view page 1 fits 100x30'
@@ -213,7 +197,7 @@ try {
     $small = (@(& $Exe --once --data-dir $testHome --width 70 --height 20 | Out-String -Stream)) -join "`n"
     Write-Check ($small -match '终端窗口太小') 'too-small terminal shows resize hint'
 
-    Write-Host '== 7. Stop, persistence, restart =='
+    Write-Host '== 6. Stop, persistence, restart =='
     $stopOut = & $Exe --stop --data-dir $testHome | Out-String
     $daemon.WaitForExit(4000) | Out-Null
     Write-Check ($LASTEXITCODE -eq 0 -and $daemon.HasExited -and $stopOut -match '已停止') '--stop shuts daemon down cleanly'
@@ -231,7 +215,7 @@ try {
     Write-Check ($jsonReload.keyboard.A -eq 26) 'restart loads existing daily file and keeps counting (A=26)'
 
     if (-not $SkipAutoStart) {
-        Write-Host '== 8. Autostart registry roundtrip =='
+        Write-Host '== 7. Autostart registry roundtrip =='
         $installOut = & $Exe --install-autostart --data-dir $testHome | Out-String
         $regVal = (Get-ItemProperty -Path $regPath -Name 'KeyMouseStats' -ErrorAction SilentlyContinue).KeyMouseStats
         Write-Check ($LASTEXITCODE -eq 0 -and $null -ne $regVal -and $regVal -like "*--daemon*" -and $regVal -like "*--data-dir*$testHome*" -and $installOut -match '开机自启：已开启') '--install-autostart registers HKCU Run command and starts daemon'

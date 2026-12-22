@@ -33,9 +33,6 @@ public sealed class DailyStats
     /// <summary>Seconds while the user session was unlocked but the display was off.</summary>
     public long ScreenOffSeconds { get; set; }
 
-    /// <summary>Seconds during which keep-awake was actively holding the display on.</summary>
-    public long KeepAwakeSeconds { get; set; }
-
     /// <summary>Seconds the collection daemon was running (includes locked time).</summary>
     public long RuntimeSeconds { get; set; }
 
@@ -82,7 +79,6 @@ public sealed class DailyStats
         if (IdleSeconds < 0) IdleSeconds = 0;
         if (LockedSeconds < 0) LockedSeconds = 0;
         if (ScreenOffSeconds < 0) ScreenOffSeconds = 0;
-        if (KeepAwakeSeconds < 0) KeepAwakeSeconds = 0;
         if (RuntimeSeconds < 0) RuntimeSeconds = 0;
     }
 
