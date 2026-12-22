@@ -119,6 +119,7 @@ if printf '%s' "$STOP_OUT" | grep -q '已停止'; then
     check 1 "--stop stops the daemon"
 else
     check 0 "--stop stops the daemon"
+    echo "STOP_OUT: $STOP_OUT"
     echo "---- daemon.log ----"
     cat "$LOG1" 2>/dev/null || true
     echo "--------------------"
