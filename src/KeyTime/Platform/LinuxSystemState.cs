@@ -47,12 +47,12 @@ internal sealed class LinuxSystemState : ISystemStateProvider
             psi.ArgumentList.Add("--value");
             using var p = Process.Start(psi);
             if (p == null) return false;
-            string output = p.StandardOutput.ReadToEnd().Trim();
-            if (!p.WaitForExit(600))
+            if (!p.WaitForExit(350))
             {
-                try { p.Kill(); } catch { }
+                try { p.Kill(entireProcessTree: true); } catch { }
                 return false;
             }
+            string output = p.StandardOutput.ReadToEnd().Trim();
             return p.ExitCode == 0 && output.Equals("yes", StringComparison.OrdinalIgnoreCase);
         }
         catch
