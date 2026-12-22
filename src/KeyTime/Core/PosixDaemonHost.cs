@@ -78,7 +78,7 @@ public sealed class PosixDaemonHost
                 // Signal registration is best-effort (not available on every runtime host).
             }
 
-            ipc = new IpcServer(Ipc.PipeNameFor(_paths), HandleIpcCommand, RequestShutdown);
+            ipc = new IpcServer(Ipc.PipeNameFor(_paths), HandleIpcCommand, RequestShutdown, message => DaemonLog.Write(_paths, message));
             ipc.Start();
 
             while (!_stopping)

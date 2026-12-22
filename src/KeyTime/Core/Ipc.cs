@@ -39,29 +39,38 @@ public static class Ipc
 
     public static string? Send(string command, AppPaths paths, int timeoutMs = 600)
     {
-        try
+        for (int attempt = 0; attempt < 2; attempt++)
         {
-            using var client = new NamedPipeClientStream(".", PipeNameFor(paths), PipeDirection.InOut, PipeOptions.None);
-            client.Connect(timeoutMs);
-            using var writer = new StreamWriter(client, new UTF8Encoding(false), 1024, leaveOpen: true) { AutoFlush = true };
-            using var reader = new StreamReader(client, Encoding.UTF8, false, 1024, leaveOpen: true);
-            writer.WriteLine(command);
-
-            var sb = new StringBuilder();
-            while (true)
+            bool sent = false;
+            try
             {
-                string? line = reader.ReadLine();
-                if (line == null) break;
-                if (line == EndMarker) break;
-                if (sb.Length > 0) sb.Append('\n');
-                sb.Append(line);
+                using var client = new NamedPipeClientStream(".", PipeNameFor(paths), PipeDirection.InOut, PipeOptions.None);
+                client.Connect(timeoutMs);
+                using var writer = new StreamWriter(client, new UTF8Encoding(false), 1024, leaveOpen: true) { AutoFlush = true };
+                using var reader = new StreamReader(client, Encoding.UTF8, false, 1024, leaveOpen: true);
+                writer.WriteLine(command);
+                sent = true;
+
+                var sb = new StringBuilder();
+                while (true)
+                {
+                    string? line = reader.ReadLine();
+                    if (line == null) break;
+                    if (line == EndMarker) break;
+                    if (sb.Length > 0) sb.Append('\n');
+                    sb.Append(line);
+                }
+                return sb.ToString();
             }
-            return sb.ToString();
+            catch
+            {
+                // Only retry when the connection could not be established; never resend an
+                // already-delivered command (SIMULATE is not idempotent).
+                if (sent || attempt == 1) return null;
+                Thread.Sleep(50);
+            }
         }
-        catch
-        {
-            return null;
-        }
+        return null;
     }
 
     public static DaemonStatus? GetStatus(AppPaths paths, int timeoutMs = 400)
