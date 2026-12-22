@@ -85,7 +85,7 @@ public static class TuiApp
         {
             ConsoleBridge.EnableVirtualTerminal();
             try { Console.TreatControlCAsInput = false; } catch { }
-            try { Console.Title = "KeyTime · 每日键鼠统计"; } catch { }
+            try { Console.Title = "KeyTime"; } catch { }
 
             ConsoleCancelEventHandler cancelHandler = (_, e) =>
             {

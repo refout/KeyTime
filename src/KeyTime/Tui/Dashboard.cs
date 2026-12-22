@@ -75,8 +75,10 @@ public static class Dashboard
         int w = s.Width;
         int h = s.Height;
         int cardH = fourAcross ? 4 : 8;
-        int k = h - 3 - (11 + cardH); // row 0 is a breathing-space margin above the frame
-        int frameH = 11 + cardH + k; // frame occupies rows 1 .. h-3
+        // Row 0 is a breathing-space margin above the frame; frame occupies rows 1 .. h-3;
+        // footer shortcuts + clock live on row h-2 and toasts on row h-1.
+        int k = h - 12 - cardH;
+        int frameH = h - 3;
         int innerW = w - 4;
         int leftW = (int)(innerW * 0.52);
         int sepX = 2 + leftW + 1;
@@ -85,9 +87,6 @@ public static class Dashboard
 
         s.Clear();
         s.Box(0, 1, w, frameH, title: null, borderStyle: Style.Border);
-        RenderFrameTitle(s, 1);
-        RenderHeader(s, m, 2);
-        s.Separator(3);
 
         // Cards
         var stats = m.Stats;
@@ -119,7 +118,7 @@ public static class Dashboard
             for (int i = 0; i < 4; i++)
             {
                 int cw = cardW + (i == 0 ? rem : 0);
-                RenderCard(s, x, 4, cw, cards[i]);
+                RenderCard(s, x, 2, cw, cards[i]);
                 x += cw + gap;
             }
         }
@@ -128,13 +127,13 @@ public static class Dashboard
             int gap = 1;
             int cardW = (innerW - gap) / 2;
             int rem = innerW - (cardW * 2 + gap);
-            RenderCard(s, 2, 4, cardW + rem, cards[0]);
-            RenderCard(s, 2 + cardW + rem + gap, 4, cardW, cards[1]);
-            RenderCard(s, 2, 8, cardW + rem, cards[2]);
-            RenderCard(s, 2 + cardW + rem + gap, 8, cardW, cards[3]);
+            RenderCard(s, 2, 2, cardW + rem, cards[0]);
+            RenderCard(s, 2 + cardW + rem + gap, 2, cardW, cards[1]);
+            RenderCard(s, 2, 6, cardW + rem, cards[2]);
+            RenderCard(s, 2 + cardW + rem + gap, 6, cardW, cards[3]);
         }
 
-        int divider1 = 4 + cardH;
+        int divider1 = 2 + cardH;
         s.Separator(divider1);
         int secHeaderY = divider1 + 1;
         int contentY = secHeaderY + 1;
@@ -263,11 +262,6 @@ public static class Dashboard
             {
                 s.PutAligned(x, width, y + 10, $"合计 点击 {StatsText.Number(totalMouse)} · 滚轮 {StatsText.Number(totalWheel)}",
                     Style.Dim, false);
-                s.PutAligned(x, width, y + 11, "Tab 查看全部按键明细", Style.Dim, false);
-            }
-            else if (rows == 11)
-            {
-                s.PutAligned(x, width, y + 10, "Tab 查看全部按键明细", Style.Dim, false);
             }
         }
         else
@@ -298,11 +292,7 @@ public static class Dashboard
             cx = s.Put(x, hy, "左滚 ", Style.White);
             cx = s.Put(cx, hy, StatsText.Number(DailyStats.Get(stats.Wheel, "Left")), Style.Yellow);
             cx = s.Put(cx + 2, hy, "· 右滚 ", Style.White);
-            cx = s.Put(cx, hy, StatsText.Number(DailyStats.Get(stats.Wheel, "Right")), Style.Yellow);
-            if (rows >= 9)
-            {
-                s.PutAligned(x, width, y + 8, "Tab 查看全部按键明细", Style.Dim, false);
-            }
+            s.Put(cx, hy, StatsText.Number(DailyStats.Get(stats.Wheel, "Right")), Style.Yellow);
         }
     }
 
@@ -400,9 +390,6 @@ public static class Dashboard
 
         s.Clear();
         s.Box(0, 1, w, frameH, title: null, borderStyle: Style.Border);
-        RenderFrameTitle(s, 1);
-        RenderHeader(s, m, 2);
-        s.Separator(3);
 
         var sorted = SortedKeys(m.Stats);
         int totalKeys = (int)Math.Min(int.MaxValue, m.Stats.TotalKeyPresses);
@@ -410,21 +397,21 @@ public static class Dashboard
         int gap = 2;
         int innerW = w - 4;
         int colW = (innerW - gap * (cols - 1)) / cols;
-        int rowsAvailable = (h - 4) - 6 + 1; // content rows 6 .. h-4
+        int rowsAvailable = (h - 4) - 4 + 1; // content rows 4 .. h-4
         int perPage = Math.Max(1, cols * rowsAvailable);
         int pages = Math.Max(1, (sorted.Count + perPage - 1) / perPage);
         int page = Math.Clamp(m.KeyPage, 0, pages - 1);
 
         int lx = 2;
-        int lxAfter = s.Put(lx, 4, " 键盘按键明细", Style.Title);
-        s.Put(lxAfter, 4, $"  共 {sorted.Count} 种 · 总计 {StatsText.Number(totalKeys)} 次", Style.Dim);
+        int lxAfter = s.Put(lx, 2, " 键盘按键明细", Style.Title);
+        s.Put(lxAfter, 2, $"  共 {sorted.Count} 种 · 总计 {StatsText.Number(totalKeys)} 次", Style.Dim);
         string pageText = sorted.Count == 0 ? "暂无记录" : $"第 {page + 1} / {pages} 页";
-        s.PutAligned(4, w - 8, 4, pageText, Style.Accent, true);
-        s.Separator(5);
+        s.PutAligned(4, w - 8, 2, pageText, Style.Accent, true);
+        s.Separator(3);
 
         if (sorted.Count == 0)
         {
-            s.Put(2, 6, " 这一天还没有键盘输入记录。", Style.Dim);
+            s.Put(2, 4, " 这一天还没有键盘输入记录。", Style.Dim);
             RenderFooter(s, m, keyboardView: true, extraKey: "↑/↓", extraLabel: "翻页");
             return new TuiRenderInfo(false, perPage, pages, page);
         }
@@ -445,7 +432,7 @@ public static class Dashboard
             if (col >= cols) break;
 
             int x = 2 + col * (colW + gap);
-            int y = 6 + row;
+            int y = 4 + row;
             var kv = sorted[idx];
             int cx = x;
 
@@ -468,43 +455,7 @@ public static class Dashboard
         return new TuiRenderInfo(false, perPage, pages, page);
     }
 
-    // ================================================================== header / footer
-
-    private static void RenderFrameTitle(Screen s, int y)
-    {
-        s.Put(2, y, " KeyTime ", Style.Title);
-        s.Put(2 + Screen.DisplayWidth(" KeyTime "), y, "· 每日键鼠统计 ", Style.Accent);
-    }
-
-    private static void RenderHeader(Screen s, TuiModel m, int y)
-    {
-        int w = s.Width;
-        int rightEdge = w - 2; // exclusive
-
-        // Single compact header row: current clock on the right (it already carries today's date).
-        // The selected date is only shown on the left when browsing a historical day, so the
-        // common "today" view stays free of redundant date text.
-        string clock = $"{m.Now:yyyy-MM-dd} {StatsText.Weekday(m.Now)} {m.Now:HH:mm:ss}";
-        int clockW = Screen.DisplayWidth(clock);
-        int clockX = rightEdge - clockW;
-        s.Put(clockX, y, clock, Style.Accent);
-
-        bool isTodaySelected = m.SelectedDate == m.Today;
-        int dx = 2;
-        if (!isTodaySelected)
-        {
-            dx = s.Put(dx, y, StatsText.HumanDate(m.SelectedDate), Style.Yellow);
-            dx = s.Put(dx, y, " · 历史", Style.Dim);
-            if (!m.FollowToday && dx + 14 < clockX)
-            {
-                s.Put(dx, y, "  [T] 回到今天", Style.Dim);
-            }
-        }
-        if (m.StatsError != null && dx + 2 < clockX)
-        {
-            s.Put(dx + 1, y, "!", Style.Red);
-        }
-    }
+    // ================================================================== footer
 
     private static (string Label, Style Style) AutoStartHint(TuiModel m)
     {
@@ -520,32 +471,68 @@ public static class Dashboard
         int hintY = h - 2;
         int infoY = h - 1;
 
+        // Current date + clock is pinned to the right edge of the shortcut row.
+        string clock = $"{m.Now:yyyy-MM-dd} {StatsText.Weekday(m.Now)} {m.Now:HH:mm:ss}";
+        int clockW = Screen.DisplayWidth(clock);
+        int clockX = Math.Max(2, w - 4 - clockW);
+        s.Put(clockX, hintY, clock, Style.Accent);
+
         if (m.Interactive)
         {
-            int x = 2;
-            int limit = w - 2;
-            var autoHint = AutoStartHint(m);
-            if (keyboardView)
+            int limit = clockX - 2;
+            if (limit > 4)
             {
-                x = PutHint(s, x, hintY, limit, "Q", "退出");
-                x = PutHint(s, x, hintY, limit, "←/→", "日期");
-                x = PutHint(s, x, hintY, limit, "Tab", "返回总览");
-                if (extraKey != null) x = PutHint(s, x, hintY, limit, extraKey, extraLabel ?? "");
-                x = PutHint(s, x, hintY, limit, "A", autoHint.Label, autoHint.Style, autoHint.Style);
-                x = PutHint(s, x, hintY, limit, "E", "导出");
-                x = PutHint(s, x, hintY, limit, "O", "打开目录");
-                PutHint(s, x, hintY, limit, "T", "今天");
-            }
-            else
-            {
-                x = PutHint(s, x, hintY, limit, "Q", "退出");
-                x = PutHint(s, x, hintY, limit, "←/→", "日期");
-                x = PutHint(s, x, hintY, limit, "Tab", "全部按键");
-                x = PutHint(s, x, hintY, limit, "A", autoHint.Label, autoHint.Style, autoHint.Style);
-                x = PutHint(s, x, hintY, limit, "E", "导出");
-                x = PutHint(s, x, hintY, limit, "R", "刷新");
-                x = PutHint(s, x, hintY, limit, "O", "打开目录");
-                PutHint(s, x, hintY, limit, "T", "今天");
+                var autoHint = AutoStartHint(m);
+                if (keyboardView)
+                {
+                    var full = new (string Key, string Label, Style? LabelStyle, Style? KeyStyle)[]
+                    {
+                        ("Q", "退出", null, null),
+                        ("←/→", "日期", null, null),
+                        ("Tab", "返回总览", null, null),
+                        (extraKey ?? "", extraLabel ?? "", null, null),
+                        ("A", autoHint.Label, autoHint.Style, autoHint.Style),
+                        ("E", "导出", null, null),
+                        ("O", "打开目录", null, null),
+                        ("T", "今天", null, null),
+                    };
+                    var compact = new (string Key, string Label, Style? LabelStyle, Style? KeyStyle)[]
+                    {
+                        ("Q", "退出", null, null),
+                        ("←/→", "日期", null, null),
+                        ("Tab", "返回", null, null),
+                        (extraKey ?? "", extraLabel ?? "", null, null),
+                        ("A", autoHint.Label, autoHint.Style, autoHint.Style),
+                        ("E", "导出", null, null),
+                        ("O", "目录", null, null),
+                    };
+                    DrawResponsiveHints(s, hintY, limit, full, compact);
+                }
+                else
+                {
+                    var full = new (string Key, string Label, Style? LabelStyle, Style? KeyStyle)[]
+                    {
+                        ("Q", "退出", null, null),
+                        ("←/→", "日期", null, null),
+                        ("Tab", "全部按键", null, null),
+                        ("A", autoHint.Label, autoHint.Style, autoHint.Style),
+                        ("E", "导出", null, null),
+                        ("R", "刷新", null, null),
+                        ("O", "打开目录", null, null),
+                        ("T", "今天", null, null),
+                    };
+                    var compact = new (string Key, string Label, Style? LabelStyle, Style? KeyStyle)[]
+                    {
+                        ("Q", "退出", null, null),
+                        ("←/→", "日期", null, null),
+                        ("Tab", "明细", null, null),
+                        ("A", autoHint.Label, autoHint.Style, autoHint.Style),
+                        ("E", "导出", null, null),
+                        ("O", "目录", null, null),
+                        ("T", "今天", null, null),
+                    };
+                    DrawResponsiveHints(s, hintY, limit, full, compact);
+                }
             }
         }
 
@@ -554,19 +541,59 @@ public static class Dashboard
             Style toastStyle = m.ToastError ? Style.Red : Style.Green;
             s.PutAligned(2, w - 4, infoY, " " + m.Toast, toastStyle, false);
         }
+        else
+        {
+            int ix = 2;
+            if (m.SelectedDate != m.Today)
+            {
+                ix = s.Put(ix, infoY, StatsText.HumanDate(m.SelectedDate), Style.Yellow);
+                ix = s.Put(ix, infoY, " · 历史", Style.Dim);
+                if (!m.FollowToday && ix + 14 < w - 2)
+                {
+                    ix = s.Put(ix, infoY, "  [T] 回到今天", Style.Dim);
+                }
+            }
+            if (m.StatsError != null && ix + 8 < w - 2)
+            {
+                s.Put(ix + (ix > 2 ? 2 : 0), infoY, "! 数据读取失败", Style.Red);
+            }
+        }
     }
 
-    private static int PutHint(Screen s, int x, int y, int limit, string key, string label, Style? labelStyle = null, Style? keyStyle = null)
+    private static int HintsWidth((string Key, string Label, Style? LabelStyle, Style? KeyStyle)[] hints, int gap)
     {
-        if (string.IsNullOrEmpty(key)) return x;
-        int tokenW = Screen.DisplayWidth(key) + (string.IsNullOrEmpty(label) ? 0 : 1 + Screen.DisplayWidth(label));
-        if (x + tokenW > limit) return x;
-        int nx = s.Put(x, y, key, keyStyle ?? Style.KeyHint);
-        if (!string.IsNullOrEmpty(label))
+        int total = 0;
+        int count = 0;
+        foreach (var h in hints)
         {
-            nx = s.Put(nx + 1, y, label, labelStyle ?? Style.Dim);
+            if (string.IsNullOrEmpty(h.Key)) continue;
+            if (count > 0) total += gap;
+            total += Screen.DisplayWidth(h.Key) + 1 + Screen.DisplayWidth(h.Label);
+            count++;
         }
-        return nx + 3;
+        return total;
+    }
+
+    private static void DrawResponsiveHints(Screen s, int y, int limit, params (string Key, string Label, Style? LabelStyle, Style? KeyStyle)[][] variants)
+    {
+        const int startX = 2;
+        const int gap = 2;
+        var chosen = variants[^1];
+        foreach (var v in variants)
+        {
+            if (startX + HintsWidth(v, gap) <= limit) { chosen = v; break; }
+        }
+
+        int x = startX;
+        foreach (var h in chosen)
+        {
+            if (string.IsNullOrEmpty(h.Key)) continue;
+            int tw = Screen.DisplayWidth(h.Key) + 1 + Screen.DisplayWidth(h.Label);
+            if (x + tw > limit) break;
+            x = s.Put(x, y, h.Key, h.KeyStyle ?? Style.KeyHint);
+            if (!string.IsNullOrEmpty(h.Label)) x = s.Put(x + 1, y, h.Label, h.LabelStyle ?? Style.Dim);
+            x += gap;
+        }
     }
 
     // ================================================================== helpers
