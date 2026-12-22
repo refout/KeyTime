@@ -77,7 +77,6 @@ internal sealed class IpcServer
                 while (!_stopping)
                 {
                     server.WaitForConnection();
-                    _log?.Invoke("ipc: connected");
                     if (_stopping) break;
 
                     HandleClient(server);
@@ -117,12 +116,7 @@ internal sealed class IpcServer
         while (server.IsConnected && !_stopping)
         {
             string? line = reader.ReadLine();
-            if (line == null)
-            {
-                _log?.Invoke("ipc: client disconnected");
-                break;
-            }
-            _log?.Invoke("ipc: command " + line.Trim());
+            if (line == null) break;
 
             string response;
             try

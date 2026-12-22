@@ -117,7 +117,6 @@ public sealed class PosixDaemonHost
         finally
         {
             _stopping = true;
-            DaemonLog.Write(_paths, "daemon stopping");
             try { input.Dispose(); } catch { }
             try { engine.FlushIfNeeded(); } catch (Exception ex) { DaemonLog.Write(_paths, "final flush failed: " + ex.Message); }
             DaemonLog.Write(_paths, "daemon stopped");
@@ -136,7 +135,6 @@ public sealed class PosixDaemonHost
     private void RequestShutdown()
     {
         if (Interlocked.Exchange(ref _shutdownRequested, 1) != 0) return;
-        DaemonLog.Write(_paths, "shutdown requested");
         _stopping = true;
         _stopEvent.Set();
     }
@@ -153,11 +151,7 @@ public sealed class PosixDaemonHost
             Interlocked.Exchange(ref _flushRequested, 1);
             return "OK";
         }
-        if (command == "SHUTDOWN") 
-        {
-            DaemonLog.Write(_paths, "ipc: shutdown command received");
-            return "OK";
-        }
+        if (command == "SHUTDOWN") return "OK";
 
         if (command.StartsWith("SIMULATE", StringComparison.Ordinal))
         {
