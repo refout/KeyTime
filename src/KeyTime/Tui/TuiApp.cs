@@ -378,15 +378,41 @@ public static class TuiApp
                 Directory.CreateDirectory(_paths.DataDir);
                 string date = _model.SelectedDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
                 string file = _paths.FileForDate(date);
-                string args = File.Exists(file)
-                    ? "/select,\"" + file + "\""
-                    : "\"" + _paths.DataDir + "\"";
-                Process.Start(new ProcessStartInfo
+
+                if (OperatingSystem.IsWindows())
                 {
-                    FileName = "explorer.exe",
-                    Arguments = args,
-                    UseShellExecute = true,
-                });
+                    string args = File.Exists(file)
+                        ? "/select,\"" + file + "\""
+                        : "\"" + _paths.DataDir + "\"";
+                    Process.Start(new ProcessStartInfo
+                    {
+                        FileName = "explorer.exe",
+                        Arguments = args,
+                        UseShellExecute = true,
+                    });
+                    return;
+                }
+
+                var psi = new ProcessStartInfo { UseShellExecute = false };
+                if (OperatingSystem.IsMacOS())
+                {
+                    psi.FileName = "open";
+                    if (File.Exists(file))
+                    {
+                        psi.ArgumentList.Add("-R");
+                        psi.ArgumentList.Add(file);
+                    }
+                    else
+                    {
+                        psi.ArgumentList.Add(_paths.DataDir);
+                    }
+                }
+                else
+                {
+                    psi.FileName = "xdg-open";
+                    psi.ArgumentList.Add(_paths.DataDir);
+                }
+                Process.Start(psi);
             }
             catch (Exception ex)
             {

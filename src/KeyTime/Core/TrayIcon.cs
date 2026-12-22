@@ -1,3 +1,4 @@
+#if WINDOWS
 using KeyTime.Interop;
 
 namespace KeyTime.Core;
@@ -263,3 +264,4 @@ internal sealed unsafe class TrayIcon : IDisposable
         dest[n] = '\0';
     }
 }
+#endif

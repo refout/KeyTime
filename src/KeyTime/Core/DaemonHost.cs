@@ -1,3 +1,4 @@
+#if WINDOWS
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -20,6 +21,7 @@ public sealed class DaemonHost
     private static DaemonHost? s_current;
 
     private readonly AppPaths _paths;
+    private readonly CollectorEngine _engine;
     private readonly bool _countInjected;
     private readonly bool _testApi;
     private readonly bool _testForceUnlocked;
@@ -27,7 +29,6 @@ public sealed class DaemonHost
     private bool _simulatingInput;
 
     private Mutex? _mutex;
-    private DailyStats _stats = new();
     private IntPtr _hwnd;
     private IntPtr _kbdHook;
     private IntPtr _mouseHook;
@@ -37,16 +38,10 @@ public sealed class DaemonHost
     private bool _desktopLocked;
     private bool _displayOn = true;
 
-    private DateTime _lastTick;
-    private DateTime _lastFlush;
-    private DateTime _lastInput = DateTime.MinValue;
+    private DateTime _lastLockPoll = DateTime.MinValue;
     private DateTime _lastHookAttempt = DateTime.MinValue;
-    private double _secondAccumulator;
-    private bool _dirty;
+    private DateTime _lastFlushError = DateTime.MinValue;
     private bool _timerActive;
-
-    private int _wheelVerticalRemainder;
-    private int _wheelHorizontalRemainder;
 
     private int _flushRequested;
     private int _shutdownRequested;
@@ -62,6 +57,7 @@ public sealed class DaemonHost
         _testApi = Environment.GetEnvironmentVariable("KEYTIME_TEST_API") == "1";
         _testForceUnlocked = _testApi && Environment.GetEnvironmentVariable("KEYTIME_TEST_UNLOCKED") == "1";
         _testIsolateInput = _testApi && Environment.GetEnvironmentVariable("KEYTIME_TEST_ISOLATE") == "1";
+        _engine = new CollectorEngine(paths);
     }
 
     public int Run()
@@ -81,11 +77,6 @@ public sealed class DaemonHost
 
         try
         {
-            string today = AppPaths.TodayString();
-            var load = StatsStore.Load(_paths, today);
-            _stats = load.Stats;
-            _dirty = false;
-
             if (!InitializeWindow() || !InstallHooks(force: true))
             {
                 // Hook installation is retried by the timer; window failure is fatal.
@@ -97,12 +88,6 @@ public sealed class DaemonHost
             }
 
             _desktopLocked = !_testForceUnlocked && IsDesktopLocked();
-            _lastTick = DateTime.Now;
-            _lastFlush = _lastTick;
-            if (load.Error != null)
-            {
-                DaemonLog.Write(_paths, "warning: existing stats file could not be parsed, starting fresh: " + load.Error);
-            }
 
             RegisterSessionNotifications();
             NativeMethods.SetTimer(_hwnd, (UIntPtr)TimerId, TimerIntervalMs, IntPtr.Zero);
@@ -282,16 +267,13 @@ public sealed class DaemonHost
             _powerNotify = IntPtr.Zero;
         }
 
-        if (_dirty || !File.Exists(_paths.FileForDate(_stats.Date)))
+        try
         {
-            try
-            {
-                Flush(DateTime.Now);
-            }
-            catch (Exception ex)
-            {
-                DaemonLog.Write(_paths, "final flush failed: " + ex.Message);
-            }
+            _engine.FlushIfNeeded();
+        }
+        catch (Exception ex)
+        {
+            DaemonLog.Write(_paths, "final flush failed: " + ex.Message);
         }
 
         _ipcServer?.Stop();
@@ -401,12 +383,7 @@ public sealed class DaemonHost
         if (!_countInjected && (kb.flags & NativeMethods.LLKHF_INJECTED) != 0) return;
 
         string key = KeyNames.FromVirtualKey(kb.vkCode, kb.scanCode, kb.flags);
-        var now = DateTime.Now;
-        EnsureCurrentDay(now);
-
-        _stats.Keyboard.TryGetValue(key, out int current);
-        _stats.Keyboard[key] = current + 1;
-        RegisterInput(now);
+        _engine.OnKey(key, DateTime.Now);
     }
 
     private void OnMouseHook(int message, IntPtr lParam)
@@ -416,84 +393,34 @@ public sealed class DaemonHost
         if (!_countInjected && (mouse.flags & NativeMethods.LLMHF_INJECTED) != 0) return;
 
         var now = DateTime.Now;
-        EnsureCurrentDay(now);
-
         switch (message)
         {
             case NativeMethods.WM_LBUTTONDOWN:
-                IncrementMouse("Left");
-                RegisterInput(now);
+                _engine.OnMouseButton("Left", now);
                 break;
             case NativeMethods.WM_RBUTTONDOWN:
-                IncrementMouse("Right");
-                RegisterInput(now);
+                _engine.OnMouseButton("Right", now);
                 break;
             case NativeMethods.WM_MBUTTONDOWN:
-                IncrementMouse("Middle");
-                RegisterInput(now);
+                _engine.OnMouseButton("Middle", now);
                 break;
             case NativeMethods.WM_XBUTTONDOWN:
                 int xButton = (int)((mouse.mouseData >> 16) & 0xFFFF);
-                IncrementMouse(xButton == 2 ? "X2" : "X1");
-                RegisterInput(now);
+                _engine.OnMouseButton(xButton == 2 ? "X2" : "X1", now);
                 break;
             case NativeMethods.WM_MOUSEWHEEL:
             {
                 int delta = (short)((mouse.mouseData >> 16) & 0xFFFF);
-                if (ApplyWheel(ref _wheelVerticalRemainder, delta, "Up", "Down")) RegisterInput(now);
+                _engine.OnWheel(horizontal: false, delta, now);
                 break;
             }
             case NativeMethods.WM_MOUSEHWHEEL:
             {
                 int delta = (short)((mouse.mouseData >> 16) & 0xFFFF);
-                if (ApplyWheel(ref _wheelHorizontalRemainder, delta, "Right", "Left")) RegisterInput(now);
+                _engine.OnWheel(horizontal: true, delta, now);
                 break;
             }
         }
-    }
-
-    private void IncrementMouse(string button)
-    {
-        _stats.MouseButtons.TryGetValue(button, out int current);
-        _stats.MouseButtons[button] = current + 1;
-    }
-
-    /// <summary>Accumulates raw wheel deltas so high-resolution wheels count one notch per 120 units.</summary>
-    private bool ApplyWheel(ref int remainder, int delta, string positiveName, string negativeName)
-    {
-        if (delta == 0) return false;
-        if ((remainder > 0 && delta < 0) || (remainder < 0 && delta > 0)) remainder = 0;
-        remainder += delta;
-
-        bool counted = false;
-        while (Math.Abs(remainder) >= 120)
-        {
-            if (remainder > 0)
-            {
-                remainder -= 120;
-                _stats.Wheel.TryGetValue(positiveName, out int v);
-                _stats.Wheel[positiveName] = v + 1;
-            }
-            else
-            {
-                remainder += 120;
-                _stats.Wheel.TryGetValue(negativeName, out int v);
-                _stats.Wheel[negativeName] = v + 1;
-            }
-            counted = true;
-        }
-        return counted;
-    }
-
-    private void RegisterInput(DateTime now)
-    {
-        if (_stats.FirstInputAt == null)
-        {
-            _stats.FirstInputAt = StatsText.Timestamp(now);
-        }
-        _stats.LastInputAt = StatsText.Timestamp(now);
-        _lastInput = now;
-        _dirty = true;
     }
 
     // ------------------------------------------------------------------ timer / statistics
@@ -503,26 +430,21 @@ public sealed class DaemonHost
         if (_shuttingDown) return;
 
         var now = DateTime.Now;
-        EnsureCurrentDay(now);
 
-        double dt = (now - _lastTick).TotalSeconds;
-        _lastTick = now;
-        if (dt > 0 && dt < 5.0)
+        if (!_wtsRegistered && (now - _lastLockPoll).TotalSeconds >= 1.0)
         {
-            _secondAccumulator += dt;
+            _lastLockPoll = now;
+            _desktopLocked = IsDesktopLocked();
         }
 
-        while (_secondAccumulator >= 1.0 && !_shuttingDown)
-        {
-            _secondAccumulator -= 1.0;
-            OnSecond(now);
-        }
+        bool paused = !_testForceUnlocked && (_desktopLocked || _disconnected);
+        _engine.Advance(now, paused, _displayOn);
 
         if (Interlocked.Exchange(ref _flushRequested, 0) != 0)
         {
             TryFlush(now);
         }
-        else if (_dirty && (now - _lastFlush).TotalSeconds >= FlushIntervalSeconds)
+        else if (_engine.NeedsFlush(now))
         {
             TryFlush(now);
         }
@@ -533,82 +455,24 @@ public sealed class DaemonHost
             InstallHooks(force: false);
         }
 
-        _tray?.Update(BuildTrayTip());
-    }
-
-    private void OnSecond(DateTime now)
-    {
-        _stats.RuntimeSeconds++;
-
-        if (!_wtsRegistered)
-        {
-            _desktopLocked = IsDesktopLocked();
-        }
-
-        bool paused = !_testForceUnlocked && (_desktopLocked || _disconnected);
-        if (paused)
-        {
-            _stats.LockedSeconds++;
-        }
-        else if (_displayOn)
-        {
-            _stats.ScreenOnSeconds++;
-            if (_lastInput != DateTime.MinValue && (now - _lastInput).TotalSeconds <= IdleThresholdSeconds)
-                _stats.ActiveSeconds++;
-            else
-                _stats.IdleSeconds++;
-        }
-        else
-        {
-            _stats.ScreenOffSeconds++;
-        }
-
-        _dirty = true;
-    }
-
-    private void EnsureCurrentDay(DateTime now)
-    {
-        string today = now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        if (string.Equals(today, _stats.Date, StringComparison.Ordinal)) return;
-
-        if (_dirty)
-        {
-            // This only happens at midnight; the one-off atomic write is quick enough for a hook callback.
-            try { Flush(now); }
-            catch (Exception ex) { DaemonLog.Write(_paths, "rollover flush failed: " + ex.Message); }
-        }
-
-        _stats = new DailyStats { Date = today };
-        _wheelVerticalRemainder = 0;
-        _wheelHorizontalRemainder = 0;
-        _dirty = true;
-        _lastFlush = DateTime.MinValue;
-        DaemonLog.Write(_paths, "new day: " + today);
+        _tray?.Update(_engine.BuildTrayTip());
     }
 
     private void TryFlush(DateTime now)
     {
         try
         {
-            Flush(now);
+            _engine.Flush(now);
+            _lastFlushError = DateTime.MinValue;
         }
         catch (Exception ex)
         {
-            // Keep dirty=true and retry on the next tick; avoid spamming the log.
-            if ((now - _lastFlush).TotalSeconds >= 30.0)
+            if ((now - _lastFlushError).TotalSeconds >= 30.0)
             {
                 DaemonLog.Write(_paths, "flush failed: " + ex.Message);
-                _lastFlush = now;
+                _lastFlushError = now;
             }
         }
-    }
-
-    private void Flush(DateTime now)
-    {
-        _stats.UpdatedAt = StatsText.Timestamp(now);
-        StatsStore.SaveAtomic(_paths, _stats);
-        _dirty = false;
-        _lastFlush = now;
     }
 
     // ------------------------------------------------------------------ session / power events
@@ -678,17 +542,9 @@ public sealed class DaemonHost
 
     // ------------------------------------------------------------------ system tray
 
-    private string BuildTrayTip()
-    {
-        var s = _stats;
-        return $"KeyTime · 今日 键盘 {StatsText.Number(s.TotalKeyPresses)} · 鼠标 {StatsText.Number(s.TotalMouseClicks)} · 滚轮 {StatsText.Number(s.TotalWheelNotches)} · 亮屏 {StatsText.Duration(s.ScreenOnSeconds)}";
-    }
+    private string BuildTrayTip() => _engine.BuildTrayTip();
 
-    private string BuildTraySummary()
-    {
-        var s = _stats;
-        return $"今日 键盘 {StatsText.Number(s.TotalKeyPresses)} · 鼠标 {StatsText.Number(s.TotalMouseClicks)} · 滚轮 {StatsText.Number(s.TotalWheelNotches)}";
-    }
+    private string BuildTraySummary() => _engine.BuildTraySummary();
 
     private void OpenTuiFromTray()
     {
@@ -706,7 +562,7 @@ public sealed class DaemonHost
     {
         try
         {
-            string path = Exporter.ExportCsv(_paths, _stats);
+            string path = _engine.ExportTodayCsv();
             DaemonLog.Write(_paths, "tray: exported " + path);
             _tray?.ShowBalloon("KeyTime", "已导出今日 CSV：" + path);
         }
@@ -727,7 +583,7 @@ public sealed class DaemonHost
         {
             AutoStart.Enable(_paths.UsesDefaultHome ? null : _paths.Home);
         }
-        _tray?.Update(BuildTrayTip());
+        _tray?.Update(_engine.BuildTrayTip());
     }
 
     // ------------------------------------------------------------------ IPC
@@ -748,7 +604,7 @@ public sealed class DaemonHost
         if (command.Length == 0) return "ERR=empty";
 
         if (command == "PING") return "PONG";
-        if (command == "STATUS") return BuildStatus();
+        if (command == "STATUS") return _engine.BuildStatus();
 
         if (command == "FLUSH")
         {
@@ -859,107 +715,5 @@ public sealed class DaemonHost
         }
         return "OK";
     }
-
-    private string BuildStatus()
-    {
-        var sb = new StringBuilder(96);
-        sb.Append("RUNNING=1\n");
-        sb.Append("PID=").Append(Environment.ProcessId).Append('\n');
-        sb.Append("TODAY=").Append(_stats.Date);
-        return sb.ToString();
-    }
 }
-
-/// <summary>Single-threaded named-pipe server for control commands from the TUI / CLI.</summary>
-internal sealed class IpcServer
-{
-    private readonly string _pipeName;
-    private readonly Func<string, string> _handler;
-    private readonly Action _onShutdown;
-    private readonly Thread _thread;
-    private volatile bool _stopping;
-
-    public IpcServer(string pipeName, Func<string, string> handler, Action onShutdown)
-    {
-        _pipeName = pipeName;
-        _handler = handler;
-        _onShutdown = onShutdown;
-        _thread = new Thread(Run) { IsBackground = true, Name = "KeyTime IPC" };
-    }
-
-    public void Start() => _thread.Start();
-
-    public void Stop()
-    {
-        _stopping = true;
-        try
-        {
-            using var client = new System.IO.Pipes.NamedPipeClientStream(".", _pipeName, System.IO.Pipes.PipeDirection.InOut);
-            client.Connect(80);
-        }
-        catch
-        {
-            // Wakes WaitForConnection if it happened to be listening.
-        }
-    }
-
-    private void Run()
-    {
-        while (!_stopping)
-        {
-            System.IO.Pipes.NamedPipeServerStream? server = null;
-            try
-            {
-                server = new System.IO.Pipes.NamedPipeServerStream(
-                    _pipeName,
-                    System.IO.Pipes.PipeDirection.InOut,
-                    1,
-                    System.IO.Pipes.PipeTransmissionMode.Byte,
-                    System.IO.Pipes.PipeOptions.CurrentUserOnly);
-
-                server.WaitForConnection();
-                if (_stopping) break;
-
-                using var reader = new StreamReader(server, Encoding.UTF8, false, 1024, leaveOpen: true);
-                using var writer = new StreamWriter(server, new UTF8Encoding(false), 1024, leaveOpen: true) { AutoFlush = true };
-
-                while (server.IsConnected && !_stopping)
-                {
-                    string? line = reader.ReadLine();
-                    if (line == null) break;
-
-                    string response;
-                    try
-                    {
-                        response = _handler(line);
-                    }
-                    catch (Exception ex)
-                    {
-                        response = "ERR=" + ex.Message.Replace('\n', ' ').Replace('\r', ' ');
-                    }
-
-                    foreach (string part in response.Split('\n'))
-                    {
-                        writer.WriteLine(part.TrimEnd('\r'));
-                    }
-                    writer.WriteLine("END");
-                    writer.Flush();
-
-                    if (line.Trim().Equals("SHUTDOWN", StringComparison.OrdinalIgnoreCase))
-                    {
-                        _onShutdown();
-                        break;
-                    }
-                }
-            }
-            catch
-            {
-                if (!_stopping) Thread.Sleep(100);
-            }
-            finally
-            {
-                try { server?.Dispose(); } catch { }
-            }
-        }
-    }
-}
+#endif

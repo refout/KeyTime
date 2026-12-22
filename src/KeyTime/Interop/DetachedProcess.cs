@@ -1,3 +1,4 @@
+#if WINDOWS
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -122,3 +123,38 @@ internal static class DetachedProcess
         return sb.ToString();
     }
 }
+#else
+using System.Diagnostics;
+
+namespace KeyTime.Interop;
+
+internal static class DetachedProcess
+{
+    public static bool Start(string exePath, string arguments, string workingDirectory)
+    {
+        try
+        {
+            string command = $"nohup {QuoteArgument(exePath)} {arguments} </dev/null >/dev/null 2>&1 &";
+            var psi = new ProcessStartInfo("/bin/sh")
+            {
+                UseShellExecute = false,
+                WorkingDirectory = workingDirectory,
+            };
+            psi.ArgumentList.Add("-c");
+            psi.ArgumentList.Add(command);
+            using var p = Process.Start(psi);
+            return p != null;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public static bool StartInNewConsole(string exePath, string arguments, string workingDirectory)
+        => Start(exePath, arguments, workingDirectory);
+
+    public static string QuoteArgument(string value)
+        => "'" + value.Replace("'", "'\"'\"'") + "'";
+}
+#endif

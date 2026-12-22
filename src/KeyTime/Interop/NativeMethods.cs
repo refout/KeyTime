@@ -1,3 +1,4 @@
+#if WINDOWS
 using System.Runtime.InteropServices;
 
 namespace KeyTime.Interop;
@@ -286,3 +287,4 @@ internal static class NativeMethods
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool SetConsoleMode(IntPtr hConsoleHandle, uint dwMode);
 }
+#endif

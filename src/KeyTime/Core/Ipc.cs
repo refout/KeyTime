@@ -22,7 +22,8 @@ public static class Ipc
     /// <summary>Non-default data directories get their own IPC channel so multiple instances can coexist.</summary>
     public static string PipeNameFor(AppPaths paths) => PipeName + ChannelSuffix(paths);
 
-    public static string MutexNameFor(AppPaths paths) => MutexName + ChannelSuffix(paths);
+    public static string MutexNameFor(AppPaths paths)
+        => (OperatingSystem.IsWindows() ? MutexName : "KeyTime.Daemon.v1") + ChannelSuffix(paths);
 
     private static string ChannelSuffix(AppPaths paths)
     {

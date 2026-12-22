@@ -10,32 +10,59 @@ permissions:
   contents: read
 
 jobs:
-  build-windows-aot:
-    name: Windows x64 NativeAOT
-    runs-on: windows-latest
-    timeout-minutes: 20
+  build:
+    name: ${{ matrix.os }} NativeAOT
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Resolve target platform
+        shell: bash
+        run: |
+          case "${RUNNER_OS}-${RUNNER_ARCH}" in
+            Windows-X64) rid=win-x64; exe=KeyTime.exe ;;
+            Linux-X64) rid=linux-x64; exe=KeyTime ;;
+            Linux-ARM64) rid=linux-arm64; exe=KeyTime ;;
+            macOS-ARM64) rid=osx-arm64; exe=KeyTime ;;
+            macOS-X64) rid=osx-x64; exe=KeyTime ;;
+            *) echo "Unsupported runner ${RUNNER_OS}/${RUNNER_ARCH}"; exit 1 ;;
+          esac
+          echo "RID=$rid" >> "$GITHUB_ENV"
+          echo "EXE=$exe" >> "$GITHUB_ENV"
+          echo "ARTIFACT=KeyTime-$rid-aot" >> "$GITHUB_ENV"
+          echo "Target: $rid ($exe)"
 
       - name: Set up .NET 10 SDK
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
 
+      - name: Install Linux NativeAOT prerequisites
+        if: runner.os == 'Linux'
+        shell: bash
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
+
       - name: Show SDK information
         run: dotnet --info
 
       - name: Publish NativeAOT executable
-        run: >
-          dotnet publish src/KeyTime/KeyTime.csproj
-          -c Release -r win-x64 --self-contained true
-          -p:PublishAot=true
-          -p:DebugType=None -p:DebugSymbols=false
-          -o publish/aot
+        shell: bash
+        run: |
+          dotnet publish src/KeyTime/KeyTime.csproj \
+            -c Release -r "$RID" --self-contained true \
+            -p:PublishAot=true \
+            -p:DebugType=None -p:DebugSymbols=false \
+            -o publish/aot
 
-      - name: Smoke test AOT executable
+      - name: Smoke test (Windows)
+        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -44,7 +71,7 @@ jobs:
           if ($version -ne 'KeyTime 1.0.0') { throw "Unexpected --version output: $version" }
           Write-Host $version
 
-          $dataDir = Join-Path $env:RUNNER_TEMP 'kms-smoke'
+          $dataDir = Join-Path $env:RUNNER_TEMP 'keytime-smoke'
           $snapshot = @(& $exe --once --width 100 --height 30 --data-dir $dataDir | Out-String -Stream)
           if ($snapshot.Count -ne 30) { throw "Expected 30 snapshot lines, got $($snapshot.Count)" }
           $snapshot | Set-Content -Path 'publish/smoke-snapshot.txt' -Encoding utf8
@@ -53,18 +80,24 @@ jobs:
           & $exe --help | Out-Null
           if ($LASTEXITCODE -ne 0) { throw '--help failed' }
 
+      - name: Smoke test (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: bash tests/smoke-unix.sh "publish/aot/KeyTime"
+
       - name: Upload NativeAOT artifact
         uses: actions/upload-artifact@v4
         with:
-          name: KeyTime-win-x64-aot
-          path: publish/aot/KeyTime.exe
+          name: ${{ env.ARTIFACT }}
+          path: publish/aot/${{ env.EXE }}
           if-no-files-found: error
           retention-days: 30
 
-      - name: Upload smoke snapshot
+      - name: Upload smoke snapshot (Windows)
+        if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4
         with:
-          name: smoke-snapshot
+          name: smoke-snapshot-${{ env.RID }}
           path: publish/smoke-snapshot.txt
           if-no-files-found: error
           retention-days: 14

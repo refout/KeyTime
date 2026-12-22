@@ -1,5 +1,7 @@
 using System.Text;
+#if WINDOWS
 using KeyTime.Interop;
+#endif
 
 namespace KeyTime.Platform;
 
@@ -7,6 +9,7 @@ public static class ConsoleBridge
 {
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
+#if WINDOWS
     /// <summary>
     /// WinExe starts without a console. Attach to the parent terminal when our stdout/stderr are
     /// not redirected, or allocate a fresh console when launched from Explorer. Redirected
@@ -132,4 +135,44 @@ public static class ConsoleBridge
         uint type = NativeMethods.GetFileType(handle);
         return type == 1 || type == 3; // FILE_TYPE_DISK or FILE_TYPE_PIPE
     }
+#else
+    public static bool EnsureConsole(bool allocateIfMissing)
+    {
+        try
+        {
+            Console.OutputEncoding = Utf8NoBom;
+        }
+        catch
+        {
+            // Encoding may be fixed for redirected/invalid handles.
+        }
+        return true;
+    }
+
+    public static void EnableVirtualTerminal()
+    {
+        // Unix terminals are ANSI/VT native. Raw key handling is provided by System.Console.
+    }
+
+    public static (int Width, int Height) GetSize(int fallbackWidth = 100, int fallbackHeight = 30)
+    {
+        try
+        {
+            int w = Console.WindowWidth;
+            int h = Console.WindowHeight;
+            if (w > 0 && h > 0) return (w, h);
+        }
+        catch
+        {
+            // No controlling terminal.
+        }
+
+        if (int.TryParse(Environment.GetEnvironmentVariable("COLUMNS"), out int cw) && cw > 0 &&
+            int.TryParse(Environment.GetEnvironmentVariable("LINES"), out int ch) && ch > 0)
+        {
+            return (cw, ch);
+        }
+        return (fallbackWidth, fallbackHeight);
+    }
+#endif
 }

@@ -44,6 +44,7 @@ internal static class Program
         int? height = null;
         int initialView = 0;
         int initialPage = 0;
+        string? ipcCommand = null;
 
         for (int i = 0; i < args.Length; i++)
         {
@@ -86,6 +87,14 @@ internal static class Program
                     break;
                 case "--where":
                     SetMode(ref mode, "where");
+                    break;
+                case "--simulate":
+                    SetMode(ref mode, "simulate");
+                    if (i + 1 < args.Length)
+                    {
+                        ipcCommand = string.Join(' ', args[(i + 1)..]);
+                        i = args.Length;
+                    }
                     break;
                 case "--export":
                     SetMode(ref mode, "export");
@@ -159,9 +168,13 @@ internal static class Program
 
         if (mode == "daemon")
         {
-            // No console attach/allocation: the daemon is a windowless WinExe process.
+            // No console attach/allocation: the daemon is windowless (WinExe on Windows, background process on Unix).
             var daemonPaths = new AppPaths(dataDir);
+#if WINDOWS
             return new DaemonHost(daemonPaths).Run();
+#else
+            return new PosixDaemonHost(daemonPaths).Run();
+#endif
         }
 
         ConsoleBridge.EnsureConsole(allocateIfMissing: true);
@@ -195,6 +208,8 @@ internal static class Program
                 return ExportData(paths, date ?? DateOnly.FromDateTime(DateTime.Now), exportFormat, outPath);
             case "where":
                 return PrintWhere(paths);
+            case "simulate":
+                return SimulateIpc(paths, ipcCommand ?? "");
             default:
                 Console.Error.WriteLine("未知命令: " + mode);
                 return 2;
@@ -293,7 +308,7 @@ internal static class Program
             string? dataDirArg = paths.UsesDefaultHome ? null : paths.Home;
             AutoStart.Enable(dataDirArg);
             Console.Out.WriteLine("开机自启：已开启。");
-            Console.Out.WriteLine("注册表命令：" + AutoStart.GetCommand());
+            Console.Out.WriteLine("自启命令：" + AutoStart.GetCommand());
             bool running = Ipc.TryStartDaemon(paths, wait: true);
             Console.Out.WriteLine(running
                 ? "后台采集：已启动。"
@@ -359,6 +374,23 @@ internal static class Program
         return 0;
     }
 
+    private static int SimulateIpc(AppPaths paths, string command)
+    {
+        if (string.IsNullOrWhiteSpace(command))
+        {
+            Console.Error.WriteLine("用法：KeyTime --simulate \"SIMULATE KEY 65 5\"");
+            return 2;
+        }
+        string? response = Ipc.Send(command, paths, 1200);
+        if (response == null)
+        {
+            Console.Error.WriteLine("后台采集未运行或 IPC 不可用。");
+            return 1;
+        }
+        Console.Out.WriteLine(response);
+        return response.StartsWith("ERR=", StringComparison.Ordinal) ? 1 : 0;
+    }
+
     private static int PrintWhere(AppPaths paths)
     {
         Console.Out.WriteLine("程序路径：" + (Environment.ProcessPath ?? "(未知)"));
@@ -372,6 +404,21 @@ internal static class Program
 
     private static void PrintHelp()
     {
+        string defaultHome = OperatingSystem.IsWindows()
+            ? @"%LOCALAPPDATA%\KeyTime"
+            : OperatingSystem.IsMacOS()
+                ? "~/Library/Application Support/KeyTime"
+                : "$XDG_DATA_HOME/KeyTime（默认 ~/.local/share/KeyTime）";
+        string autostartNote = OperatingSystem.IsWindows()
+            ? @"开机自启写入 HKCU\Software\Microsoft\Windows\CurrentVersion\Run，无需管理员权限。"
+            : OperatingSystem.IsMacOS()
+                ? "开机自启写入 ~/Library/LaunchAgents/com.keytime.daemon.plist（LaunchAgent）。"
+                : "开机自启写入 ~/.config/autostart/keytime.desktop（XDG Autostart）。";
+        string inputNote = OperatingSystem.IsWindows()
+            ? "鼠标与键盘使用 Windows 低级钩子采集。"
+            : OperatingSystem.IsMacOS()
+                ? "macOS 需在“系统设置 → 隐私与安全性 → 辅助功能”中授权 KeyTime。"
+                : "Linux 通过 /dev/input/event*（evdev）采集，需将用户加入 input 组或配置 udev 权限。";
         Console.Out.WriteLine($"""
 KeyTime {Version} — 每日键盘、鼠标与屏幕使用时长统计
 
@@ -398,7 +445,7 @@ TUI 快捷键：
   空格键、鼠标按键和滚轮都会被统计；移动鼠标本身不计数。
 
 常用选项：
-  --data-dir <目录>     自定义数据目录（默认 %LOCALAPPDATA%\KeyTime）
+  --data-dir <目录>     自定义数据目录（默认 {defaultHome}）
   --date yyyy-MM-dd     TUI 初始日期 / 导出日期
   --once --width 100 --height 30   非交互快照尺寸（最小 80×26）
   --view overview|keyboard         指定初始视图（可配合 --once 输出键盘明细快照）
@@ -408,7 +455,8 @@ TUI 快捷键：
   · 数据按本地自然日保存为 JSON，每 2 秒原子写入一次。
   · 后台运行时显示系统托盘图标：左键打开 TUI，悬停查看今日摘要，右键菜单可打开界面、导出今日 CSV、切换开机自启或退出后台采集。
   · 默认忽略 SendInput 等注入事件；设置环境变量 KEYTIME_COUNT_INJECTED=1 可计入（用于测试）。
-  · 开机自启写入 HKCU\Software\Microsoft\Windows\CurrentVersion\Run，无需管理员权限。
+  · {inputNote}
+  · {autostartNote}
 """);
     }
 }
