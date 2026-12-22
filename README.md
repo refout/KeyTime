@@ -51,6 +51,7 @@ Windows 每日键鼠统计工具：后台记录**每个键盘按键的按下次�
 - **时长**：每个本地自然日记录亮屏、活跃、空闲、锁屏/离开、熄屏、后台运行时长，以及当天首次/最近输入时间。
 - **TUI**：256 色 ANSI 仪表盘、CJK 宽字符对齐、`100×30` 四卡片 / `80×30` 紧凑 / `120×36` 三列明细自适应；支持查看历史日期、全部按键明细分页、导出、自启开关，界面按秒自动刷新。终端过小时给出放大提示。
 - **后台运行**：`--daemon` 为无窗口 `WinExe` 进程，隐藏消息窗口负责钩子消息循环、会话/电源通知与定时器；每 2 秒原子写入当日 JSON，退出/午夜切换/`--stop` 时强制落盘。
+- **系统托盘**：后台采集运行时在任务栏通知区域显示键盘图标；左键单击打开统计界面（自动新建控制台窗口），鼠标悬停显示今日摘要（键盘、鼠标、滚轮、亮屏时间），右键菜单提供 `打开统计界面` / `导出今日 CSV` / `开机自启`（勾选状态）/ 今日摘要 / `退出后台采集`；资源管理器重启后会自动重新添加图标。Windows 11 默认把新图标放进任务栏右下角 `^` 隐藏图标面板，可手动拖到任务栏固定显示。
 - **开机自启**：写入 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`，无需管理员权限；`--install-autostart` / `--uninstall-autostart` / `--autostart-status` 管理，`scripts/install.ps1` 可复制到固定目录并注册。
 - **NativeAOT**：项目启用 `PublishAot=true`、源生成 JSON、零第三方依赖；GitHub Actions 在 `windows-latest` 上发布 `win-x64` AOT 单文件并上传 artifact。
 
@@ -243,11 +244,13 @@ src/KeyMouseStats/
 │  ├─ DaemonHost.cs            隐藏消息窗口、钩子、定时器、会话/电源通知
 │  ├─ Ipc.cs                   命名管道单用户控制协议（每数据目录独立通道）
 │  ├─ AutoStart.cs             HKCU Run 自启与守护日志
+│  ├─ TrayIcon.cs              系统托盘图标、摘要提示与右键菜单
 │  └─ Exporter.cs              CSV / JSON 导出
 ├─ Interop/
 │  ├─ NativeMethods.cs         Win32 P/Invoke 与结构体
 │  └─ DetachedProcess.cs       无句柄继承的 CreateProcessW 启动器
 ├─ Platform/ConsoleBridge.cs   WinExe 附加/分配控制台、VT 模式、窗口尺寸
+├─ Assets/app.ico              应用与托盘图标（16–256 多尺寸）
 ├─ Tui/
 │  ├─ Screen.cs                字符画布、CJK 宽字符、ANSI 渲染
 │  ├─ Dashboard.cs             总览/键盘明细/页眉页脚布局

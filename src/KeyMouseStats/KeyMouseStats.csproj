@@ -13,6 +13,7 @@
     <Version>1.0.0</Version>
     <Product>KeyMouseStats</Product>
     <Description>每日键盘、鼠标与屏幕使用时长统计工具</Description>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
 
     <!-- NativeAOT: publish with `dotnet publish -c Release -r win-x64 -p:PublishAot=true` -->
     <PublishAot>true</PublishAot>

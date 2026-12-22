@@ -11,6 +11,7 @@ namespace KeyMouseStats.Interop;
 internal static class DetachedProcess
 {
     private const uint DETACHED_PROCESS = 0x00000008;
+    private const uint CREATE_NEW_CONSOLE = 0x00000010;
     private const uint CREATE_NEW_PROCESS_GROUP = 0x00000200;
     private const uint CREATE_UNICODE_ENVIRONMENT = 0x00000400;
 
@@ -65,11 +66,19 @@ internal static class DetachedProcess
     private static extern bool CloseHandle(IntPtr hObject);
 
     public static bool Start(string exePath, string arguments, string workingDirectory)
+        => StartCore(exePath, arguments, workingDirectory, DETACHED_PROCESS);
+
+    /// <summary>Starts an interactive TUI in its own visible console window (used by the tray menu).</summary>
+    public static bool StartInNewConsole(string exePath, string arguments, string workingDirectory)
+        => StartCore(exePath, arguments, workingDirectory, CREATE_NEW_CONSOLE);
+
+    private static bool StartCore(string exePath, string arguments, string workingDirectory, uint consoleFlag)
     {
         var si = new STARTUPINFOW { cb = Marshal.SizeOf<STARTUPINFOW>() };
         var commandLine = new StringBuilder();
-        commandLine.Append(QuoteArgument(exePath)).Append(' ').Append(arguments);
-        uint flags = DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_UNICODE_ENVIRONMENT;
+        commandLine.Append(QuoteArgument(exePath));
+        if (!string.IsNullOrEmpty(arguments)) commandLine.Append(' ').Append(arguments);
+        uint flags = consoleFlag | CREATE_NEW_PROCESS_GROUP | CREATE_UNICODE_ENVIRONMENT;
 
         if (!CreateProcessW(exePath, commandLine, IntPtr.Zero, IntPtr.Zero, false, flags, IntPtr.Zero, workingDirectory, ref si, out var pi))
         {

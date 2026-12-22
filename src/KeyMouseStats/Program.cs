@@ -405,6 +405,7 @@ TUI 快捷键：
 
 说明：
   · 数据按本地自然日保存为 JSON，每 2 秒原子写入一次。
+  · 后台运行时显示系统托盘图标：左键打开 TUI，悬停查看今日摘要，右键菜单可打开界面、导出今日 CSV、切换开机自启或退出后台采集。
   · 默认忽略 SendInput 等注入事件；设置环境变量 KEYMOUSE_STATS_COUNT_INJECTED=1 可计入（用于测试）。
   · 开机自启写入 HKCU\Software\Microsoft\Windows\CurrentVersion\Run，无需管理员权限。
 """);

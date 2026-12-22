@@ -52,6 +52,7 @@ public sealed class DaemonHost
     private int _shutdownRequested;
     private volatile bool _shuttingDown;
     private IpcServer? _ipcServer;
+    private TrayIcon? _tray;
     private bool _cleanedUp;
 
     public DaemonHost(AppPaths paths)
@@ -106,6 +107,23 @@ public sealed class DaemonHost
             RegisterSessionNotifications();
             NativeMethods.SetTimer(_hwnd, (UIntPtr)TimerId, TimerIntervalMs, IntPtr.Zero);
             _timerActive = true;
+
+            if (Environment.GetEnvironmentVariable("KEYMOUSE_STATS_NO_TRAY") != "1")
+            {
+                _tray = new TrayIcon(
+                    _hwnd,
+                    BuildTrayTip,
+                    BuildTraySummary,
+                    OpenTuiFromTray,
+                    ExportTodayFromTray,
+                    ToggleAutoStartFromTray,
+                    RequestShutdown);
+                if (!_tray.Install())
+                {
+                    // The shell may not be ready yet; the timer retries, and TaskbarCreated re-adds after restarts.
+                    DaemonLog.Write(_paths, "tray icon not added yet (error=" + Marshal.GetLastWin32Error() + ")");
+                }
+            }
 
             _ipcServer = new IpcServer(Ipc.PipeNameFor(_paths), HandleIpcCommand, RequestShutdown);
             _ipcServer.Start();
@@ -231,6 +249,12 @@ public sealed class DaemonHost
         _cleanedUp = true;
         _shuttingDown = true;
 
+        if (_tray != null)
+        {
+            _tray.Dispose();
+            _tray = null;
+        }
+
         if (_timerActive && _hwnd != IntPtr.Zero)
         {
             NativeMethods.KillTimer(_hwnd, (UIntPtr)TimerId);
@@ -297,6 +321,7 @@ public sealed class DaemonHost
         {
             try
             {
+                if (host._tray != null && host._tray.HandleMessage(msg, wParam, lParam)) return IntPtr.Zero;
                 switch (msg)
                 {
                     case NativeMethods.WM_TIMER:
@@ -507,6 +532,8 @@ public sealed class DaemonHost
         {
             InstallHooks(force: false);
         }
+
+        _tray?.Update(BuildTrayTip());
     }
 
     private void OnSecond(DateTime now)
@@ -647,6 +674,60 @@ public sealed class DaemonHost
             if (buffer != IntPtr.Zero) Marshal.FreeHGlobal(buffer);
             NativeMethods.CloseDesktop(hDesk);
         }
+    }
+
+    // ------------------------------------------------------------------ system tray
+
+    private string BuildTrayTip()
+    {
+        var s = _stats;
+        return $"KeyMouseStats · 今日 键盘 {StatsText.Number(s.TotalKeyPresses)} · 鼠标 {StatsText.Number(s.TotalMouseClicks)} · 滚轮 {StatsText.Number(s.TotalWheelNotches)} · 亮屏 {StatsText.Duration(s.ScreenOnSeconds)}";
+    }
+
+    private string BuildTraySummary()
+    {
+        var s = _stats;
+        return $"今日 键盘 {StatsText.Number(s.TotalKeyPresses)} · 鼠标 {StatsText.Number(s.TotalMouseClicks)} · 滚轮 {StatsText.Number(s.TotalWheelNotches)}";
+    }
+
+    private void OpenTuiFromTray()
+    {
+        string? exe = Environment.ProcessPath;
+        if (string.IsNullOrEmpty(exe)) return;
+        string args = _paths.UsesDefaultHome ? "" : "--data-dir " + DetachedProcess.QuoteArgument(_paths.Home);
+        string? dir = Path.GetDirectoryName(exe);
+        if (!DetachedProcess.StartInNewConsole(exe, args, dir ?? Environment.CurrentDirectory))
+        {
+            DaemonLog.Write(_paths, "tray: failed to start TUI, error=" + Marshal.GetLastWin32Error());
+        }
+    }
+
+    private void ExportTodayFromTray()
+    {
+        try
+        {
+            string path = Exporter.ExportCsv(_paths, _stats);
+            DaemonLog.Write(_paths, "tray: exported " + path);
+            _tray?.ShowBalloon("KeyMouseStats", "已导出今日 CSV：" + path);
+        }
+        catch (Exception ex)
+        {
+            DaemonLog.Write(_paths, "tray: export failed: " + ex.Message);
+            _tray?.ShowBalloon("KeyMouseStats", "导出失败：" + ex.Message);
+        }
+    }
+
+    private void ToggleAutoStartFromTray()
+    {
+        if (AutoStart.IsEnabled())
+        {
+            AutoStart.Disable();
+        }
+        else
+        {
+            AutoStart.Enable(_paths.UsesDefaultHome ? null : _paths.Home);
+        }
+        _tray?.Update(BuildTrayTip());
     }
 
     // ------------------------------------------------------------------ IPC
