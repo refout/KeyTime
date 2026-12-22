@@ -99,7 +99,7 @@ gh run download --name KeyMouseStats-win-x64-aot --dir .\aot
 | 按键 | 作用 |
 | --- | --- |
 | `Q` / `Esc` | 退出 TUI（后台采集继续运行；`--stop` 才停止后台） |
-| `←` / `→`（或 `[` / `]`、`↑` / `↓`） | 前一天 / 后一天（总览视图；不能超过今天） |
+| `←` / `→`（或 `[` / `]`） | 前一天 / 后一天（不能超过今天） |
 | `T` | 回到今天并恢复跟随 |
 | `Tab` / `V` | 切换 总览 ⇄ 全部按键明细 |
 | `↑` / `↓`（或 `PgUp` / `PgDn`） | 全部按键明细翻页 |
@@ -227,7 +227,10 @@ NativeAOT 兼容性要点：`PublishAot=true`、`WinExe` 子系统、`InvariantG
 
 - `KEYMOUSE_STATS_TEST_API=1`：允许本地测试 pipe 发送 `SIMULATE KEY|MOUSE|WHEEL ...`，通过隐藏窗口消息走真实输入处理函数（不依赖物理桌面输入）；
 - `KEYMOUSE_STATS_TEST_UNLOCKED=1`：跳过会话锁定/显示器电源状态检测，用于在断开/锁屏的构建机上验证时长累计；
+- `KEYMOUSE_STATS_TEST_ISOLATE=1`：忽略真实系统钩子送入的输入，仅统计 `SIMULATE` 事件，避免在活跃桌面上跑测试时被真实键鼠干扰；
 - `KEYMOUSE_STATS_COUNT_INJECTED=1`：允许统计注入输入事件。
+
+> 实现备注：TUI 只对输出句柄开启 `ENABLE_VIRTUAL_TERMINAL_PROCESSING`，并在交互启动时显式清除输入句柄的 `ENABLE_VIRTUAL_TERMINAL_INPUT`。后者若开启，Windows Terminal/conhost 会把方向键转换成 `ESC` 序列，导致 `Console.ReadKey` 返回 `Key=None` 及错位的 `KeyChar`（曾出现左右键都变成“减日期”的问题）。
 
 > 说明：本次开发环境处于断开的会话（`quser` 状态 `Disc`），无法用真实物理键鼠/SendInput 触发系统钩子回调；因此自动化测试通过 `SIMULATE` 路径验证计数、落盘、导出和 TUI，并检查了系统钩子安装成功。真实桌面会话中的物理输入回调路径与交互式 TUI 的 `AttachConsole`/`ReadKey` 路径尚未在该断开会话下人工验证。
 

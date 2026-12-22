@@ -82,16 +82,27 @@ public static class ConsoleBridge
             {
                 NativeMethods.SetConsoleMode(outHandle, outMode | NativeMethods.ENABLE_VIRTUAL_TERMINAL_PROCESSING);
             }
+        }
+        catch
+        {
+            // VT output processing is best-effort; old conhost hosts may ignore it.
+        }
 
+        try
+        {
+            // Keep ENABLE_VIRTUAL_TERMINAL_INPUT OFF. When enabled, conhost/Windows Terminal
+            // turns arrow keys into raw ESC sequences, so Console.ReadKey returns Key=None and
+            // KeyChar='['/']'/letters instead of LeftArrow/RightArrow etc. Clearing the flag
+            // guarantees normal KEY_EVENT_RECORDs for ReadKey. Output VT processing is unaffected.
             IntPtr inHandle = NativeMethods.GetStdHandle(NativeMethods.STD_INPUT_HANDLE);
             if (NativeMethods.GetConsoleMode(inHandle, out uint inMode))
             {
-                NativeMethods.SetConsoleMode(inHandle, inMode | NativeMethods.ENABLE_VIRTUAL_TERMINAL_INPUT);
+                NativeMethods.SetConsoleMode(inHandle, inMode & ~NativeMethods.ENABLE_VIRTUAL_TERMINAL_INPUT);
             }
         }
         catch
         {
-            // VT processing is best-effort; old conhost hosts may ignore it.
+            // Input mode change is best-effort.
         }
     }
 

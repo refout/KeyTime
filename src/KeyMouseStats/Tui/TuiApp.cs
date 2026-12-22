@@ -84,6 +84,7 @@ public static class TuiApp
         {
             ConsoleBridge.EnableVirtualTerminal();
             try { Console.TreatControlCAsInput = false; } catch { }
+            try { Console.Title = "KeyMouseStats · 每日键鼠统计"; } catch { }
 
             ConsoleCancelEventHandler cancelHandler = (_, e) =>
             {
@@ -254,12 +255,10 @@ public static class TuiApp
                 case ConsoleKey.UpArrow:
                 case ConsoleKey.PageUp:
                     if (_model.View == 1) PageKeys(-1);
-                    else ChangeDate(-1);
                     break;
                 case ConsoleKey.DownArrow:
                 case ConsoleKey.PageDown:
                     if (_model.View == 1) PageKeys(1);
-                    else ChangeDate(1);
                     break;
                 case ConsoleKey.K:
                     CycleKeepAwake();

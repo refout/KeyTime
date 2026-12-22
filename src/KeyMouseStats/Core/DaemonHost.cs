@@ -24,6 +24,8 @@ public sealed class DaemonHost
     private readonly bool _countInjected;
     private readonly bool _testApi;
     private readonly bool _testForceUnlocked;
+    private readonly bool _testIsolateInput;
+    private bool _simulatingInput;
     private readonly object _keepLock = new();
 
     private Mutex? _mutex;
@@ -68,6 +70,7 @@ public sealed class DaemonHost
         _countInjected = Environment.GetEnvironmentVariable("KEYMOUSE_STATS_COUNT_INJECTED") == "1";
         _testApi = Environment.GetEnvironmentVariable("KEYMOUSE_STATS_TEST_API") == "1";
         _testForceUnlocked = _testApi && Environment.GetEnvironmentVariable("KEYMOUSE_STATS_TEST_UNLOCKED") == "1";
+        _testIsolateInput = _testApi && Environment.GetEnvironmentVariable("KEYMOUSE_STATS_TEST_ISOLATE") == "1";
     }
 
     public int Run()
@@ -330,10 +333,18 @@ public sealed class DaemonHost
                         // Test-only path: invokes the same input handlers on the UI thread.
                         int packed = (int)wParam.ToInt64();
                         int message = packed - 1_000_000;
-                        if (message == NativeMethods.WM_KEYDOWN || message == NativeMethods.WM_SYSKEYDOWN)
-                            host.OnKeyboardHook(message, lParam);
-                        else
-                            host.OnMouseHook(message, lParam);
+                        host._simulatingInput = true;
+                        try
+                        {
+                            if (message == NativeMethods.WM_KEYDOWN || message == NativeMethods.WM_SYSKEYDOWN)
+                                host.OnKeyboardHook(message, lParam);
+                            else
+                                host.OnMouseHook(message, lParam);
+                        }
+                        finally
+                        {
+                            host._simulatingInput = false;
+                        }
                         return IntPtr.Zero;
                     }
                 }
@@ -372,6 +383,7 @@ public sealed class DaemonHost
 
     private void OnKeyboardHook(int message, IntPtr lParam)
     {
+        if (_testIsolateInput && !_simulatingInput) return;
         if (message != NativeMethods.WM_KEYDOWN && message != NativeMethods.WM_SYSKEYDOWN) return;
 
         var kb = Marshal.PtrToStructure<NativeMethods.KBDLLHOOKSTRUCT>(lParam);
@@ -388,6 +400,7 @@ public sealed class DaemonHost
 
     private void OnMouseHook(int message, IntPtr lParam)
     {
+        if (_testIsolateInput && !_simulatingInput) return;
         var mouse = Marshal.PtrToStructure<NativeMethods.MSLLHOOKSTRUCT>(lParam);
         if (!_countInjected && (mouse.flags & NativeMethods.LLMHF_INJECTED) != 0) return;
 

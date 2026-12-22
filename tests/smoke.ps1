@@ -87,6 +87,7 @@ function Wait-Daemon([int]$seconds = 6) {
 function Start-TestDaemon {
     $env:KEYMOUSE_STATS_TEST_API = '1'
     $env:KEYMOUSE_STATS_TEST_UNLOCKED = '1'
+    $env:KEYMOUSE_STATS_TEST_ISOLATE = '1'
     $env:KEYMOUSE_STATS_COUNT_INJECTED = '1'
     $p = Start-Process -FilePath $Exe -ArgumentList @('--daemon', '--data-dir', $testHome) -PassThru -WindowStyle Hidden
     if (-not (Wait-Daemon 6)) { throw 'daemon did not answer PING' }
