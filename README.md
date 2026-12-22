@@ -259,38 +259,51 @@ bash tests/smoke-unix.sh ./publish/aot/KeyTime
 ## 项目结构
 
 ```text
-KeyTime.slnx                  Visual Studio 解决方案（新版 XML 格式，包含 src/KeyTime/KeyTime.csproj）
+KeyTime.slnx                     Visual Studio 解决方案（新版 XML 格式，包含 src/KeyTime/KeyTime.csproj）
 src/KeyTime/
-├─ Program.cs                  CLI 入口与命令分发
+├─ Program.cs                     CLI 入口与命令分发（按平台选择守护进程宿主）
 ├─ Core/
-│  ├─ AppPaths.cs              数据目录与每日文件路径
-│  ├─ DailyStats.cs            每日统计模型与时长格式化
-│  ├─ StatsStore.cs            原子读写 + 源生成 JSON
-│  ├─ KeyNames.cs              虚拟键/扫描码 → 按键名（含小键盘/左右修饰键）
-│  ├─ DaemonHost.cs            隐藏消息窗口、钩子、定时器、会话/电源通知
-│  ├─ Ipc.cs                   命名管道单用户控制协议（每数据目录独立通道）
-│  ├─ AutoStart.cs             HKCU Run 自启与守护日志
-│  ├─ TrayIcon.cs              系统托盘图标、摘要提示与右键菜单
-│  └─ Exporter.cs              CSV / JSON 导出
+│  ├─ AppPaths.cs                 跨平台数据目录与每日文件路径
+│  ├─ DailyStats.cs               每日统计模型与时长格式化
+│  ├─ StatsStore.cs               原子读写 + 源生成 JSON
+│  ├─ CollectorEngine.cs          跨平台采集引擎（计数、滚轮累计、时长、跨日、落盘）
+│  ├─ Platform.cs                 输入源/系统状态平台接口
+│  ├─ KeyNames.cs                 Windows 虚拟键/扫描码 → 按键名
+│  ├─ PlatformKeyNames.cs         Linux evdev / macOS 虚拟键码 → 按键名
+│  ├─ DaemonHost.cs               Windows 宿主：隐藏窗口、低级钩子、定时器、会话/电源通知、托盘
+│  ├─ PosixDaemonHost.cs          macOS/Linux 宿主：输入线程、调度循环、信号、IPC
+│  ├─ Ipc.cs / IpcServer.cs       命名管道控制协议（每数据目录独立通道）
+│  ├─ AutoStart.cs                登录自启（Windows Run / macOS LaunchAgent / Linux XDG）
+│  ├─ TrayIcon.cs                 Windows 系统托盘图标、摘要提示与右键菜单
+│  ├─ DaemonLog.cs                守护日志（>512 KB 轮转）
+│  └─ Exporter.cs                 CSV / JSON 导出
 ├─ Interop/
-│  ├─ NativeMethods.cs         Win32 P/Invoke 与结构体
-│  └─ DetachedProcess.cs       无句柄继承的 CreateProcessW 启动器
-├─ Platform/ConsoleBridge.cs   WinExe 附加/分配控制台、VT 模式、窗口尺寸
-├─ Assets/app.ico              应用与托盘图标（16–256 多尺寸）
+│  ├─ NativeMethods.cs            Win32 P/Invoke 与结构体（#if WINDOWS）
+│  └─ DetachedProcess.cs          后台启动器（Windows CreateProcessW / Unix nohup）
+├─ Platform/
+│  ├─ ConsoleBridge.cs            控制台桥接（Windows 附加/分配控制台，Unix 透传 ANSI）
+│  ├─ LinuxInputSource.cs         Linux /dev/input/event*（evdev）采集
+│  ├─ LinuxSystemState.cs         Linux loginctl 锁屏状态
+│  └─ MacInputSource.cs           macOS CGEventTap 采集 + CGSession/CGDisplay 状态
+├─ Assets/app.ico                 应用与托盘图标（Windows，16–256 多尺寸）
 ├─ Tui/
-│  ├─ Screen.cs                字符画布、CJK 宽字符、ANSI 渲染
-│  ├─ Dashboard.cs             总览/键盘明细/页眉页脚布局
-│  └─ TuiApp.cs                交互循环、按键处理、刷新与提示
-tests/smoke.ps1                端到端冒烟测试（35 项）
-scripts/                       publish-aot.ps1 / publish-local.ps1 / install.ps1
-.github/workflows/build-aot.yml  GitHub Actions Windows NativeAOT 构建与 artifact
-docs/                          总览与键盘明细预览文本
+│  ├─ Screen.cs                   字符画布、CJK 宽字符、ANSI 渲染
+│  ├─ Dashboard.cs                总览/键盘明细/页眉页脚布局
+│  └─ TuiApp.cs                   交互循环、按键处理、刷新与提示
+tests/smoke.ps1                   Windows 端到端冒烟测试（35 项）
+tests/smoke-unix.sh               macOS/Linux 冒烟测试
+scripts/                         publish-aot.ps1 / publish-local.ps1 / install.ps1
+.github/workflows/build-aot.yml  GitHub Actions 三平台 NativeAOT 构建与 artifact
+docs/                            总览与键盘明细预览文本
 ```
 
 ## 已知限制
 
-- 仅支持 Windows x64；不统计鼠标移动距离或坐标。
-- 锁屏/会话断开期间不会统计亮屏与活跃输入（输入钩子也不会收到该桌面输入）。
+- 仅支持桌面会话；不统计鼠标移动距离或坐标。
+- 系统托盘仅 Windows 实现；macOS / Linux 通过 TUI 和命令行操作。
+- macOS 需为 KeyTime 授予“辅助功能”权限才能采集全局键鼠；未授权时守护进程仍可运行但输入采集关闭。
+- Linux 通过 `/dev/input/event*` 采集，需要当前用户具备读权限（`input` 组或 udev 规则）；亮屏时长按会话未锁定计，不单独识别显示器关闭。
+- 锁屏/会话断开期间不会统计亮屏与活跃输入（系统也不会把该桌面输入送给采集进程）。
 - 仅统计亮屏/活跃/空闲/锁屏/熄屏时长，不改变系统息屏或睡眠策略。
 - 数据仅保存在本机当前用户目录，无加密与云同步；多用户共享电脑时各自统计各自会话。
-- `KeyTime.exe` 未做代码签名，首次运行可能触发 SmartScreen 提示。
+- 可执行文件未做代码签名，首次运行可能触发系统安全提示。
