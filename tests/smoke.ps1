@@ -196,6 +196,9 @@ try {
     Write-Check ($narrow.Count -eq 30 -and @($narrow | Where-Object { (Get-DisplayWidth $_) -gt 80 }).Count -eq 0 -and ($narrow -join "`n") -match '键盘频率') 'narrow 80x30 layout fits 80 columns'
     $wide = @(& $Exe --once --data-dir $testHome --width 120 --height 36 --view keyboard | Out-String -Stream)
     Write-Check ($wide.Count -eq 36 -and @($wide | Where-Object { (Get-DisplayWidth $_) -gt 120 }).Count -eq 0 -and ($wide -join "`n") -match '第 1 / 1 页') 'wide 120x36 keyboard layout fits 120 columns'
+    $histOv = @(& $Exe --once --data-dir $testHome --date 2026-12-21 --width 100 --height 30 | Out-String -Stream)
+    $histRow = $histOv[$histOv.Count - 2]
+    Write-Check ($histOv.Count -eq 30 -and $histRow -match '^\s+2026-12-21 周一 · 历史\s*$' -and $histOv[$histOv.Count - 1].Trim() -eq '' -and ($histOv -join "`n") -notmatch '回到今天') 'historical date shares the shortcut row instead of a separate line'
     $small = (@(& $Exe --once --data-dir $testHome --width 70 --height 20 | Out-String -Stream)) -join "`n"
     Write-Check ($small -match '终端窗口太小') 'too-small terminal shows resize hint'
 

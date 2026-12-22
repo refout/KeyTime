@@ -465,15 +465,31 @@ public static class Dashboard
         int hintY = h - 2;
         int infoY = h - 1;
 
-        // Current date + clock is pinned to the right edge of the shortcut row.
-        string clock = $"{m.Now:yyyy-MM-dd} {StatsText.Weekday(m.Now)} {m.Now:HH:mm:ss}";
-        int clockW = Screen.DisplayWidth(clock);
-        int clockX = Math.Max(2, w - 4 - clockW);
-        s.Put(clockX, hintY, clock, Style.Accent);
+        // Right side of the shortcut row: current clock on today's view; when browsing a
+        // historical date, show that selected date ("yyyy-MM-dd 周X · 历史") in the same slot.
+        bool historyView = m.SelectedDate != m.Today;
+        int rightX;
+        if (historyView)
+        {
+            string datePart = m.SelectedDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                              + " " + StatsText.Weekday(m.SelectedDate.ToDateTime(TimeOnly.MinValue));
+            string suffix = " · 历史";
+            int rightW = Screen.DisplayWidth(datePart) + Screen.DisplayWidth(suffix);
+            rightX = Math.Max(2, w - 4 - rightW);
+            int rx = s.Put(rightX, hintY, datePart, Style.Yellow);
+            s.Put(rx, hintY, suffix, Style.Dim);
+        }
+        else
+        {
+            string clock = $"{m.Now:yyyy-MM-dd} {StatsText.Weekday(m.Now)} {m.Now:HH:mm:ss}";
+            int clockW = Screen.DisplayWidth(clock);
+            rightX = Math.Max(2, w - 4 - clockW);
+            s.Put(rightX, hintY, clock, Style.Accent);
+        }
 
         if (m.Interactive)
         {
-            int limit = clockX - 2;
+            int limit = rightX - 2;
             if (limit > 4)
             {
                 var autoHint = AutoStartHint(m);
@@ -535,22 +551,9 @@ public static class Dashboard
             Style toastStyle = m.ToastError ? Style.Red : Style.Green;
             s.PutAligned(2, w - 4, infoY, " " + m.Toast, toastStyle, false);
         }
-        else
+        else if (m.StatsError != null)
         {
-            int ix = 2;
-            if (m.SelectedDate != m.Today)
-            {
-                ix = s.Put(ix, infoY, StatsText.HumanDate(m.SelectedDate), Style.Yellow);
-                ix = s.Put(ix, infoY, " · 历史", Style.Dim);
-                if (!m.FollowToday && ix + 14 < w - 2)
-                {
-                    ix = s.Put(ix, infoY, "  [T] 回到今天", Style.Dim);
-                }
-            }
-            if (m.StatsError != null && ix + 8 < w - 2)
-            {
-                s.Put(ix + (ix > 2 ? 2 : 0), infoY, "! 数据读取失败", Style.Red);
-            }
+            s.Put(2, infoY, " ! 数据读取失败", Style.Red);
         }
     }
 
