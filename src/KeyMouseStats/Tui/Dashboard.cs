@@ -518,24 +518,12 @@ public static class Dashboard
         int x = 2;
         if (m.Daemon != null && m.Daemon.Running)
         {
+            // No "saved at ..." wording here: the page refreshes itself continuously.
             x = s.Put(x, 1, " ● 后台采集中 ", Style.BadgeOn);
             x = s.Put(x + 1, 1, $"PID {m.Daemon.Pid}", Style.Dim);
-            x = s.Put(x, 1, " · ", Style.Dim);
             if (m.StatsError != null)
             {
-                x = s.Put(x, 1, "数据读取失败", Style.Red);
-            }
-            else if (m.StatsMtime.HasValue)
-            {
-                bool isToday = m.SelectedDate == m.Today && m.Daemon.Today == m.Stats.Date;
-                string age = isToday
-                    ? "保存于 " + StatsText.RelTime(m.StatsMtime.Value, m.Now)
-                    : "最后记录 " + m.StatsMtime.Value.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
-                x = s.Put(x, 1, age, Style.Dim);
-            }
-            else
-            {
-                x = s.Put(x, 1, m.SelectedDate == m.Today ? "等待首次保存" : "该日暂无记录", Style.Dim);
+                s.Put(x, 1, " · 数据读取失败", Style.Red);
             }
         }
         else
