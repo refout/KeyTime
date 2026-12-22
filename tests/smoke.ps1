@@ -110,7 +110,7 @@ try {
     $empty = @(& $Exe --once --data-dir $testHome --width 100 --height 30 | Out-String -Stream)
     Write-Check ($LASTEXITCODE -eq 0 -and $empty.Count -eq 30) '100x30 snapshot has exactly 30 lines'
     $emptyText = $empty -join "`n"
-    Write-Check ($emptyText -match 'KeyMouseStats' -and $emptyText -match '未运行' -and $emptyText -match '键盘按键') 'empty snapshot shows title, offline badge and cards'
+    Write-Check ($emptyText -match 'KeyMouseStats' -and $emptyText -match '○' -and $emptyText -match '键盘按键') 'empty snapshot shows title, offline icon and cards'
     Write-Check (@($empty | Where-Object { (Get-DisplayWidth $_) -gt 100 }).Count -eq 0) 'no snapshot line exceeds 100 display columns'
 
     Write-Host '== 3. Daemon, input counting, time accounting =='
@@ -199,7 +199,7 @@ try {
     $overview = @(& $Exe --once --data-dir $testHome --width 100 --height 30 | Out-String -Stream)
     $ovText = $overview -join "`n"
     Write-Check ($overview.Count -eq 30 -and @($overview | Where-Object { (Get-DisplayWidth $_) -gt 100 }).Count -eq 0) 'overview 100x30 fits the canvas'
-    Write-Check ($ovText -match '后台采集中' -and $ovText -match '键盘频率' -and $ovText -match ([regex]::Escape($keyTotal.ToString('N0')) + ' 次') -and $ovText -match '屏幕常亮') 'overview shows live badge, cards, rankings and keep-awake block'
+    Write-Check ($ovText -match '●' -and $ovText -match '↻' -and $ovText -match '键盘频率' -and $ovText -match ([regex]::Escape($keyTotal.ToString('N0')) + ' 次') -and $ovText -match '屏幕常亮') 'overview shows status/autostart icons, cards, rankings and keep-awake block'
     $kb = @(& $Exe --once --data-dir $testHome --width 100 --height 30 --view keyboard | Out-String -Stream)
     $kbText = $kb -join "`n"
     Write-Check ($kb.Count -eq 30 -and $kbText -match '第 1 / 2 页' -and $kbText -match 'LeftShift' -and $kbText -match 'Space') 'keyboard view page 1 fits 100x30'

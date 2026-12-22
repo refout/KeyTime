@@ -515,48 +515,30 @@ public static class Dashboard
         int clockX = rightEdge - clockW;
         s.Put(clockX, 1, clock, Style.Accent);
 
+        // Row 1: icon-only collector state (left) + current clock (right).
+        // A filled green dot means collecting; a hollow yellow dot means offline.
         int x = 2;
         if (m.Daemon != null && m.Daemon.Running)
         {
-            // No "saved at ..." wording here: the page refreshes itself continuously.
-            x = s.Put(x, 1, " ● 后台采集中 ", Style.BadgeOn);
-            x = s.Put(x + 1, 1, $"PID {m.Daemon.Pid}", Style.Dim);
+            x = s.Put(x, 1, " ● ", Style.BadgeOn);
             if (m.StatsError != null)
             {
-                s.Put(x, 1, " · 数据读取失败", Style.Red);
+                s.Put(x + 1, 1, "!", Style.Red);
             }
         }
         else
         {
-            x = s.Put(x, 1, " ○ 未运行 ", Style.BadgeWarn);
-            x = s.Put(x + 1, 1, "后台采集未启动", Style.Dim);
-            s.Put(x, 1, " · 按 R 启动", Style.Yellow);
+            s.Put(x, 1, " ○ ", Style.BadgeWarn);
         }
 
-        // Row 2: selected date (left) + autostart state (right).
-        string autoLabel;
-        Style autoStyle;
-        if (m.AutoStartEnabled && m.AutoStartMatches)
-        {
-            autoLabel = "已开启";
-            autoStyle = Style.Green;
-        }
-        else if (m.AutoStartEnabled)
-        {
-            autoLabel = "已开启（其他路径）";
-            autoStyle = Style.Yellow;
-        }
-        else
-        {
-            autoLabel = "未开启";
-            autoStyle = Style.Dim;
-        }
-
-        string prefix = "开机自启 ";
-        int autoW = Screen.DisplayWidth(prefix) + Screen.DisplayWidth(autoLabel);
-        int autoX = rightEdge - autoW;
-        s.Put(autoX, 2, prefix, Style.Dim);
-        s.Put(autoX + Screen.DisplayWidth(prefix), 2, autoLabel, autoStyle);
+        // Row 2: selected date (left) + icon-only autostart state (right).
+        // Green badge = autostart registered for this exe; yellow = other path; gray = off.
+        string autoIcon = " ↻ ";
+        int autoX = rightEdge - Screen.DisplayWidth(autoIcon);
+        Style autoStyle = m.AutoStartEnabled
+            ? (m.AutoStartMatches ? Style.BadgeOn : Style.BadgeWarn)
+            : Style.BadgeOff;
+        s.Put(autoX, 2, autoIcon, autoStyle);
 
         int dx = 2;
         dx = s.Put(dx, 2, " 查看 ", Style.Dim);
