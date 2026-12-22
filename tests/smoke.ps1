@@ -110,7 +110,7 @@ try {
     $empty = @(& $Exe --once --data-dir $testHome --width 100 --height 30 | Out-String -Stream)
     Write-Check ($LASTEXITCODE -eq 0 -and $empty.Count -eq 30) '100x30 snapshot has exactly 30 lines'
     $emptyText = $empty -join "`n"
-    Write-Check ($emptyText -match 'KeyMouseStats' -and $emptyText -match '查看' -and $emptyText -match '\d{2}:\d{2}:\d{2}' -and $emptyText -match '键盘按键') 'empty snapshot shows title, date header, clock and cards'
+    Write-Check ($emptyText -match 'KeyMouseStats' -and $emptyText -match '\d{2}:\d{2}:\d{2}' -and $emptyText -notmatch '查看 \d{4}|· 今天' -and $emptyText -match '键盘按键') 'empty snapshot shows title, clock (no redundant date text) and cards'
     Write-Check (@($empty | Where-Object { (Get-DisplayWidth $_) -gt 100 }).Count -eq 0) 'no snapshot line exceeds 100 display columns'
 
     Write-Host '== 3. Daemon, input counting, time accounting =='
@@ -199,7 +199,7 @@ try {
     $overview = @(& $Exe --once --data-dir $testHome --width 100 --height 30 | Out-String -Stream)
     $ovText = $overview -join "`n"
     Write-Check ($overview.Count -eq 30 -and @($overview | Where-Object { (Get-DisplayWidth $_) -gt 100 }).Count -eq 0) 'overview 100x30 fits the canvas'
-    Write-Check ($ovText -match '键盘频率' -and $ovText -match ([regex]::Escape($keyTotal.ToString('N0')) + ' 次') -and $ovText -match '屏幕常亮' -and $ovText -match '查看' -and $ovText -notmatch '后台采集中|开机自启') 'overview shows clean header, cards, rankings and keep-awake block'
+    Write-Check ($ovText -match '键盘频率' -and $ovText -match ([regex]::Escape($keyTotal.ToString('N0')) + ' 次') -and $ovText -match '屏幕常亮' -and $ovText -match '\d{2}:\d{2}:\d{2}' -and $ovText -notmatch '查看 \d{4}|· 今天|后台采集中|开机自启') 'overview shows minimal header, cards, rankings and keep-awake block'
     $kb = @(& $Exe --once --data-dir $testHome --width 100 --height 30 --view keyboard | Out-String -Stream)
     $kbText = $kb -join "`n"
     Write-Check ($kb.Count -eq 30 -and $kbText -match '第 1 / 2 页' -and $kbText -match 'LeftShift' -and $kbText -match 'Space') 'keyboard view page 1 fits 100x30'

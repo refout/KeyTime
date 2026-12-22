@@ -509,22 +509,24 @@ public static class Dashboard
         int w = s.Width;
         int rightEdge = w - 2; // exclusive
 
-        // Single compact header row: selected date on the left, live clock on the right.
-        // No collector/autostart badges here: autostart state is shown on the A shortcut below.
+        // Single compact header row: current clock on the right (it already carries today's date).
+        // The selected date is only shown on the left when browsing a historical day, so the
+        // common "today" view stays free of redundant date text.
         string clock = $"{m.Now:yyyy-MM-dd} {StatsText.Weekday(m.Now)} {m.Now:HH:mm:ss}";
         int clockW = Screen.DisplayWidth(clock);
         int clockX = rightEdge - clockW;
         s.Put(clockX, y, clock, Style.Accent);
 
-        int dx = 2;
-        dx = s.Put(dx, y, " 查看 ", Style.Dim);
         bool isTodaySelected = m.SelectedDate == m.Today;
-        string dateLabel = StatsText.HumanDate(m.SelectedDate);
-        dx = s.Put(dx, y, dateLabel, isTodaySelected ? Style.White : Style.Yellow);
-        dx = s.Put(dx, y, isTodaySelected ? " · 今天" : " · 历史", isTodaySelected ? Style.Green : Style.Dim);
-        if (!m.FollowToday && dx + 14 < clockX)
+        int dx = 2;
+        if (!isTodaySelected)
         {
-            s.Put(dx, y, "  [T] 回到今天", Style.Dim);
+            dx = s.Put(dx, y, StatsText.HumanDate(m.SelectedDate), Style.Yellow);
+            dx = s.Put(dx, y, " · 历史", Style.Dim);
+            if (!m.FollowToday && dx + 14 < clockX)
+            {
+                s.Put(dx, y, "  [T] 回到今天", Style.Dim);
+            }
         }
         if (m.StatsError != null && dx + 2 < clockX)
         {
