@@ -149,6 +149,11 @@ internal sealed class MacInputSource : IInputSource
         {
             if (mode != IntPtr.Zero) CFRelease(mode);
             if (source != IntPtr.Zero) CFRelease(source);
+            if (_tap != IntPtr.Zero)
+            {
+                try { CFRelease(_tap); } catch { }
+                _tap = IntPtr.Zero;
+            }
             _runLoop = IntPtr.Zero;
         }
     }

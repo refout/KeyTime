@@ -48,7 +48,7 @@ export KEYTIME_TEST_API=1 KEYTIME_TEST_UNLOCKED=1 KEYTIME_TEST_ISOLATE=1 KEYTIME
 DAEMON_PID=$!
 
 STARTED=0
-for _ in $(seq 1 80); do
+for ((i = 0; i < 80; i++)); do
     if "$EXE" --status --data-dir "$TEST_HOME" 2>/dev/null | grep -q '后台采集：运行中'; then
         STARTED=1
         break
@@ -86,7 +86,7 @@ done
 check 1 "IPC SIMULATE commands accepted"
 
 sleep 3.3
-DATA_FILE="$TEST_HOME/data/$(date +%F).json"
+DATA_FILE="$TEST_HOME/data/$(date +%Y-%m-%d).json"
 if [ -f "$DATA_FILE" ]; then HAS_DATA=1; else HAS_DATA=0; fi
 check "$HAS_DATA" "daily JSON was flushed to disk"
 

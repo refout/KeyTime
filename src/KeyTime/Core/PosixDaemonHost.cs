@@ -45,6 +45,7 @@ public sealed class PosixDaemonHost
 
         PosixSignalRegistration? sigterm = null;
         PosixSignalRegistration? sigint = null;
+        PosixSignalRegistration? sighup = null;
 
         try
         {
@@ -69,6 +70,8 @@ public sealed class PosixDaemonHost
             {
                 sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, ctx => { ctx.Cancel = true; RequestShutdown(); });
                 sigint = PosixSignalRegistration.Create(PosixSignal.SIGINT, ctx => { ctx.Cancel = true; RequestShutdown(); });
+                // Keep running if the launching terminal closes.
+                sighup = PosixSignalRegistration.Create(PosixSignal.SIGHUP, ctx => { ctx.Cancel = true; });
             }
             catch
             {
@@ -125,6 +128,7 @@ public sealed class PosixDaemonHost
 
         GC.KeepAlive(sigterm);
         GC.KeepAlive(sigint);
+        GC.KeepAlive(sighup);
         GC.KeepAlive(ipc);
         return 0;
     }
