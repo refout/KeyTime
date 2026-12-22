@@ -257,12 +257,6 @@ public static class Dashboard
                 PutBarRow(s, x, y + 6 + i, width, KeyNames.WheelLabel(key), labelW, DailyStats.Get(stats.Wheel, key),
                     totalWheel, Style.BarWheel, countW, pctW);
             }
-
-            if (rows >= 12)
-            {
-                s.PutAligned(x, width, y + 10, $"合计 点击 {StatsText.Number(totalMouse)} · 滚轮 {StatsText.Number(totalWheel)}",
-                    Style.Dim, false);
-            }
         }
         else
         {
