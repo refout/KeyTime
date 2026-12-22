@@ -97,6 +97,7 @@ internal sealed class IpcServer
 
                     if (line.Trim().Equals("SHUTDOWN", StringComparison.OrdinalIgnoreCase))
                     {
+                        _stopping = true;
                         _onShutdown();
                         break;
                     }

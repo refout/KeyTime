@@ -29,6 +29,7 @@ internal sealed class MacInputSource : IInputSource
     private static MacInputSource? s_current;
 
     [DllImport(ApplicationServices)]
+    [return: MarshalAs(UnmanagedType.I1)]
     private static extern bool AXIsProcessTrusted();
 
     [DllImport(CoreGraphics)]
@@ -246,14 +247,27 @@ internal sealed class MacSystemState : ISystemStateProvider
     private static extern IntPtr CFDictionaryGetValue(IntPtr dictionary, IntPtr key);
 
     [DllImport(CoreFoundation)]
+    [return: MarshalAs(UnmanagedType.I1)]
     private static extern bool CFBooleanGetValue(IntPtr value);
 
     [DllImport(CoreFoundation)]
     private static extern void CFRelease(IntPtr cf);
 
+    private DateTime _lastLockCheck = DateTime.MinValue;
+    private bool _lastLocked;
+
     public bool IsLocked()
     {
         if (!OperatingSystem.IsMacOS()) return false;
+        var now = DateTime.Now;
+        if ((now - _lastLockCheck).TotalSeconds < 2.0) return _lastLocked;
+        _lastLockCheck = now;
+        _lastLocked = QueryLocked();
+        return _lastLocked;
+    }
+
+    private static bool QueryLocked()
+    {
         IntPtr dict = IntPtr.Zero;
         try
         {

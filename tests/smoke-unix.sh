@@ -115,7 +115,14 @@ else
 fi
 
 STOP_OUT="$("$EXE" --stop --data-dir "$TEST_HOME" 2>&1)"
-check "$(printf '%s' "$STOP_OUT" | grep -q '已停止' && echo 1 || echo 0)" "--stop stops the daemon"
+if printf '%s' "$STOP_OUT" | grep -q '已停止'; then
+    check 1 "--stop stops the daemon"
+else
+    check 0 "--stop stops the daemon"
+    echo "---- daemon.log ----"
+    cat "$LOG1" 2>/dev/null || true
+    echo "--------------------"
+fi
 sleep 0.4
 if [ -f "$LOG1" ] && grep -q 'daemon stopped' "$LOG1"; then STOPPED_LOG=1; else STOPPED_LOG=0; fi
 check "$STOPPED_LOG" "daemon log records clean stop"

@@ -157,10 +157,20 @@ internal sealed class LinuxInputSource : IInputSource
     public void Dispose()
     {
         _stopping = true;
-        foreach (var fs in _streams)
-        {
-            try { fs.Dispose(); } catch { }
-        }
+        var streams = _streams.ToArray();
         _streams.Clear();
+        if (streams.Length == 0) return;
+
+        // Closing an evdev fd can wait for a blocking read on some kernels, so close on a
+        // throwaway background thread; the daemon process is exiting anyway.
+        var closer = new Thread(() =>
+        {
+            foreach (var fs in streams)
+            {
+                try { fs.Dispose(); } catch { }
+            }
+        })
+        { IsBackground = true, Name = "evdev-close" };
+        closer.Start();
     }
 }

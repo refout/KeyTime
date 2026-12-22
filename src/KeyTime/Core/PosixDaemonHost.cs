@@ -114,15 +114,18 @@ public sealed class PosixDaemonHost
         finally
         {
             _stopping = true;
+            DaemonLog.Write(_paths, "daemon stopping");
             try { input.Dispose(); } catch { }
             try { engine.FlushIfNeeded(); } catch (Exception ex) { DaemonLog.Write(_paths, "final flush failed: " + ex.Message); }
-            try { ipc?.Stop(); } catch { }
-            try { sigterm?.Dispose(); } catch { }
-            try { sigint?.Dispose(); } catch { }
             DaemonLog.Write(_paths, "daemon stopped");
             try { mutex.ReleaseMutex(); } catch { }
+            // Keep signal registrations and the background IPC thread alive only until exit;
+            // the process terminates immediately after returning from Run.
         }
 
+        GC.KeepAlive(sigterm);
+        GC.KeepAlive(sigint);
+        GC.KeepAlive(ipc);
         return 0;
     }
 
