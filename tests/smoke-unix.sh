@@ -72,6 +72,9 @@ for cmd in \
     "SIMULATE MOUSE x2 1" \
     "SIMULATE WHEEL v 120 15" \
     "SIMULATE WHEEL v -120 6" \
+    "SIMULATE WHEEL v 30 4" \
+    "SIMULATE WHEEL v 60 1" \
+    "SIMULATE WHEEL v -120 1" \
     "SIMULATE WHEEL h 120 3" \
     "SIMULATE WHEEL h -120 1"; do
     OUT="$("$EXE" --data-dir "$TEST_HOME" --simulate "$cmd" 2>&1 | tr -d '\r')"
@@ -93,7 +96,7 @@ if [ "$HAS_DATA" = "1" ]; then
     check "$(grep -q '"Left": 26' "$DATA_FILE" && echo 1 || echo 0)" "mouse Left count persisted"
     check "$(grep -q '"X2": 1' "$DATA_FILE" && echo 1 || echo 0)" "mouse X2 count persisted"
     check "$(grep -q '"Up": 16' "$DATA_FILE" && echo 1 || echo 0)" "wheel Up notches persisted"
-    check "$(grep -q '"Down": 6' "$DATA_FILE" && echo 1 || echo 0)" "wheel Down notches persisted"
+    check "$(grep -q '"Down": 7' "$DATA_FILE" && echo 1 || echo 0)" "wheel Down notches persisted"
     check "$(grep -q '"Right": 3' "$DATA_FILE" && echo 1 || echo 0)" "wheel Right notches persisted"
     check "$(grep -q '"screenOnSeconds": [1-9]' "$DATA_FILE" && echo 1 || echo 0)" "screenOnSeconds accumulates"
     check "$(grep -q '"activeSeconds": [1-9]' "$DATA_FILE" && echo 1 || echo 0)" "activeSeconds accumulates"

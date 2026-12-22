@@ -1,8 +1,8 @@
 # KeyTime
 
-Windows 每日键鼠统计工具：后台记录**每个键盘按键的按下次数**、**鼠标每个按键的点击次数**、**滚轮滚动格数**，并统计亮屏 / 活跃 / 空闲 / 锁屏 / 熄屏时长；带自适应彩色 TUI、JSON 持久化、CSV / JSON 导出、当前用户登录自启，按 **C# NativeAOT** 设计（无运行时依赖、单 exe）。
+跨平台（Windows / macOS / Linux）每日键鼠统计工具：后台记录**每个键盘按键的按下次数**、**鼠标每个按键的点击次数**、**滚轮滚动格数**，并统计亮屏 / 活跃 / 空闲 / 锁屏 / 熄屏时长；带自适应彩色 TUI、JSON 持久化、CSV / JSON 导出、当前用户登录自启，按 **C# NativeAOT** 设计（无运行时依赖、单可执行文件）。
 
-![.NET](https://img.shields.io/badge/.NET-10.0-512BD4) ![Platform](https://img.shields.io/badge/Windows-x64-0078D4) ![AOT](https://img.shields.io/badge/NativeAOT-ready-2EA043)
+![.NET](https://img.shields.io/badge/.NET-10.0-512BD4) ![Platform](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-x64%2Farm64-0078D4) ![AOT](https://img.shields.io/badge/NativeAOT-ready-2EA043)
 
 ## 界面预览
 
@@ -45,14 +45,14 @@ Windows 每日键鼠统计工具：后台记录**每个键盘按键的按下次�
 
 ## 功能
 
-- **键盘**：全局低级键盘钩子（`WH_KEYBOARD_LL`），按 `vkCode + 扩展标志 + 扫描码` 映射为稳定按键名（`A`、`Space`、`LeftShift`、`Num7`、`F12`、`;` 等，左右修饰键、主键盘/小键盘分开统计），自动重复（长按连发）逐次计数。
-- **鼠标**：全局低级鼠标钩子（`WH_MOUSE_LL`），统计左键、右键、中键、侧键 1、侧键 2；滚轮按 120 单位为一格累计（高精度滚轮/触控板零头会累计，方向反转时清零），支持垂直与水平滚轮。
+- **键盘**：全局按键监听，按平台原生键码映射为稳定按键名（`A`、`Space`、`LeftShift`、`Num7`、`F12`、`;` 等）；Windows 基于 `WH_KEYBOARD_LL` 并按 `vkCode + 扩展标志 + 扫描码` 区分左右修饰键和小键盘，macOS 基于 `CGEventTap`，Linux 基于 `evdev`。自动重复（长按连发）逐次计数。
+- **鼠标**：全局鼠标监听，统计左键、右键、中键、侧键 1、侧键 2；滚轮按 120 单位为一格累计（高精度滚轮/触控板零头会累计，方向反转时清零），支持垂直与水平滚轮。
 - **时长**：每个本地自然日记录亮屏、活跃、空闲、锁屏/离开、熄屏、后台运行时长，以及当天首次/最近输入时间。
 - **TUI**：256 色 ANSI 仪表盘、CJK 宽字符对齐、`100×30` 四卡片 / `80×30` 紧凑 / `120×36` 三列明细自适应；支持查看历史日期、全部按键明细分页、导出、自启开关，界面按秒自动刷新。终端过小时给出放大提示。
-- **后台运行**：`--daemon` 为无窗口 `WinExe` 进程，隐藏消息窗口负责钩子消息循环、会话/电源通知与定时器；每 2 秒原子写入当日 JSON，退出/午夜切换/`--stop` 时强制落盘。
-- **系统托盘**：后台采集运行时在任务栏通知区域显示键盘图标；左键单击打开统计界面（自动新建控制台窗口），鼠标悬停显示今日摘要（键盘、鼠标、滚轮、亮屏时间），右键菜单提供 `打开统计界面` / `导出今日 CSV` / `开机自启`（勾选状态）/ 今日摘要 / `退出后台采集`；资源管理器重启后会自动重新添加图标。Windows 11 默认把新图标放进任务栏右下角 `^` 隐藏图标面板，可手动拖到任务栏固定显示。
-- **开机自启**：写入 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`，无需管理员权限；`--install-autostart` / `--uninstall-autostart` / `--autostart-status` 管理，`scripts/install.ps1` 可复制到固定目录并注册。
-- **NativeAOT**：项目启用 `PublishAot=true`、源生成 JSON、零第三方依赖；GitHub Actions 在 `windows-latest` 上发布 `win-x64` AOT 单文件并上传 artifact。
+- **后台运行**：`--daemon` 无窗口后台进程；Windows 由隐藏消息窗口负责钩子消息循环、会话/电源通知与定时器，macOS/Linux 由平台输入线程 + 统一调度循环驱动；每 2 秒原子写入当日 JSON，退出/午夜切换/`--stop` 时强制落盘。
+- **系统托盘**：Windows 后台采集运行时在任务栏通知区域显示键盘图标；左键单击打开统计界面（自动新建控制台窗口），鼠标悬停显示今日摘要（键盘、鼠标、滚轮、亮屏时间），右键菜单提供 `打开统计界面` / `导出今日 CSV` / `开机自启`（勾选状态）/ 今日摘要 / `退出后台采集`；资源管理器重启后会自动重新添加图标。macOS/Linux 当前通过 TUI 与命令行操作。
+- **开机自启**：Windows 写入 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`；macOS 写入 `~/Library/LaunchAgents/com.keytime.daemon.plist`（LaunchAgent）；Linux 写入 `~/.config/autostart/keytime.desktop`（XDG Autostart）。`--install-autostart` / `--uninstall-autostart` / `--autostart-status` 统一管理。
+- **NativeAOT**：项目启用 `PublishAot=true`、源生成 JSON、零第三方依赖；GitHub Actions 在 `windows-latest`、`ubuntu-latest`、`macos-latest` 上分别发布对应平台的 AOT 单文件并上传 artifact。
 
 ## 快速开始
 
@@ -77,13 +77,13 @@ Windows 每日键鼠统计工具：后台记录**每个键盘按键的按下次�
 
 ### NativeAOT 可执行文件（GitHub Actions）
 
-仓库已包含 `.github/workflows/build-aot.yml`：推送到 `main`、提交 Pull Request 或手动 `workflow_dispatch` 时，在 `windows-latest`（自带 MSVC + Windows SDK）上执行：
+仓库已包含 `.github/workflows/build-aot.yml`：推送到 `main`、提交 Pull Request 或手动 `workflow_dispatch` 时，在 `windows-latest`、`ubuntu-latest`、`macos-latest` 三个平台并行执行 NativeAOT 发布与冒烟测试：
 
-```powershell
-dotnet publish src/KeyTime/KeyTime.csproj -c Release -r win-x64 --self-contained true -p:PublishAot=true -p:DebugType=None -p:DebugSymbols=false -o publish/aot
+```bash
+dotnet publish src/KeyTime/KeyTime.csproj -c Release -r <win-x64|linux-x64|osx-arm64|osx-x64> --self-contained true -p:PublishAot=true -p:DebugType=None -p:DebugSymbols=false -o publish/aot
 ```
 
-成功后从该次 Actions 运行的 **Artifacts** 下载 `KeyTime-win-x64-aot`（内含 `KeyTime.exe`，通常约 2–4 MB，无 .NET 运行时依赖），并附带 `smoke-snapshot` 文本快照。也可以用命令行下载：
+成功后从该次 Actions 运行的 **Artifacts** 下载对应平台的产物：`KeyTime-win-x64-aot`（`KeyTime.exe`）、`KeyTime-linux-x64-aot`（`KeyTime`）、`KeyTime-osx-arm64-aot` / `KeyTime-osx-x64-aot`（`KeyTime`），均无 .NET 运行时依赖。Windows 额外附带 `smoke-snapshot` 文本快照。也可以用命令行下载：
 
 ```powershell
 gh run download --name KeyTime-win-x64-aot --dir .\aot
@@ -103,9 +103,9 @@ gh run download --name KeyTime-win-x64-aot --dir .\aot
 | `T` | 回到今天并恢复跟随 |
 | `Tab` / `V` | 切换 总览 ⇄ 全部按键明细 |
 | `↑` / `↓`（或 `PgUp` / `PgDn`） | 全部按键明细翻页 |
-| `A` | 开关开机自启（写入/删除当前用户 Run 键） |
-| `E` | 先刷新落盘，再导出当前查看日期为 CSV 到 `exports\` |
-| `O` | 在资源管理器中打开数据目录，并选中当前查看日期的 JSON 文件（无文件时仅打开目录） |
+| `A` | 开关开机自启（Windows Run 键 / macOS LaunchAgent / Linux XDG Autostart） |
+| `E` | 先刷新落盘，再导出当前查看日期为 CSV 到 `exports/` |
+| `O` | 打开数据目录并定位当前查看日期的 JSON 文件（Windows 资源管理器 / macOS 访达 / Linux 文件管理器） |
 | `R` / `F5` | 刷新数据；后台未运行时尝试重新拉起 |
 
 TUI 启动时若检测到后台未运行，会自动用当前 exe 拉起 `--daemon`。终端建议至少 `80×26`（宽度 < 92 时四卡片改为 2×2，需要 `80×30`）。
@@ -126,39 +126,54 @@ KeyTime.exe --where          查看 exe、数据、导出、日志路径
 KeyTime.exe --version / --help
 ```
 
-通用选项：`--data-dir <目录>` 自定义数据目录（默认 `%LOCALAPPDATA%\KeyTime`）；`--date yyyy-MM-dd` 指定查看/导出日期；`--view overview|keyboard`、`--page N` 指定初始视图/页码（可配合 `--once` 输出快照）；`--width`、`--height` 指定 `--once` 画布尺寸。
+通用选项：`--data-dir <目录>` 自定义数据目录（默认：Windows `%LOCALAPPDATA%\KeyTime`，macOS `~/Library/Application Support/KeyTime`，Linux `$XDG_DATA_HOME/KeyTime` 或 `~/.local/share/KeyTime`）；`--date yyyy-MM-dd` 指定查看/导出日期；`--view overview|keyboard`、`--page N` 指定初始视图/页码（可配合 `--once` 输出快照）；`--width`、`--height` 指定 `--once` 画布尺寸。
 
 ## 统计口径
 
 | 字段 | 含义 |
 | --- | --- |
-| `keyboard.<Key>` | 该按键 `WM_KEYDOWN`/`WM_SYSKEYDOWN` 次数（含长按自动重复；忽略注入事件） |
+| `keyboard.<Key>` | 该按键按下次数（含长按自动重复；Windows 忽略注入事件） |
 | `mouseButtons.Left/Right/Middle/X1/X2` | 对应按键按下次数（不把双击消息重复计数） |
 | `wheel.Up/Down/Left/Right` | 滚轮/水平滚轮满 120 单位记 1 格，高精度零头累计 |
 | `screenOnSeconds` | 亮屏秒数：会话未锁定、未断开且显示器点亮（非关闭） |
 | `activeSeconds` | 亮屏且距最近一次有效输入 ≤ 60 秒的秒数 |
 | `idleSeconds` | 亮屏但超过 60 秒无输入（或当日尚无输入）的秒数 |
-| `lockedSeconds` | 锁屏、UAC 安全桌面、切换用户或会话断开期间的秒数 |
-| `screenOffSeconds` | 会话未锁定但显示器关闭的秒数（来自 `GUID_CONSOLE_DISPLAY_STATE` 通知） |
+| `lockedSeconds` | 锁屏、UAC 安全桌面、切换用户或会话断开期间的秒数（macOS 使用 CGSession 锁屏状态；Linux 使用 logind `LockedHint`） |
+| `screenOffSeconds` | 会话未锁定但显示器关闭的秒数（Windows 来自 `GUID_CONSOLE_DISPLAY_STATE`，macOS 来自 `CGDisplayIsAsleep`） |
 | `runtimeSeconds` | 后台采集进程运行秒数（含锁屏） |
 | `firstInputAt` / `lastInputAt` / `updatedAt` | 本地时间 `yyyy-MM-dd HH:mm:ss` |
 
 补充说明：
 
-- 默认忽略 `SendInput` / 宏 / 远程注入事件（键盘 `LLKHF_INJECTED`、鼠标 `LLMHF_INJECTED`）；测试时可设 `KEYTIME_COUNT_INJECTED=1`。
+- Windows 默认忽略 `SendInput` / 宏 / 远程注入事件（键盘 `LLKHF_INJECTED`、鼠标 `LLMHF_INJECTED`）；测试时可设 `KEYTIME_COUNT_INJECTED=1`。
 - 后台进程被杀或断电时最多丢失约 2 秒数据（正常 `--stop`、注销、午夜切换都会强制落盘）。
 - 系统睡眠/休眠唤醒后不会把休眠间隔错误计入屏幕点亮或活跃时长。
-- 键盘名称基于虚拟键码与扩展标志，不随输入法/大写锁定改变；使用非美式布局时 OEM 键按标准 PC 键位命名（例如 `;`、`[`）。
-- 以管理员身份运行的窗口可能收不到普通权限进程的低级钩子（受完整性级别/UIPI 影响）；若需要覆盖管理员窗口，可以管理员身份运行 `KeyTime.exe --daemon`（或自行用任务计划程序以最高权限启动）。
+- 键盘名称基于平台原生键码，不随输入法/大写锁定改变；macOS 与 Linux 尽量映射到与 Windows 相同的名称（`A`、`Space`、`LeftShift`、`F12` 等）。
+- Windows 上以管理员身份运行的窗口可能收不到普通权限进程的低级钩子（受完整性级别/UIPI 影响）；若需要覆盖管理员窗口，可以管理员身份运行 `KeyTime.exe --daemon`（或自行用任务计划程序以最高权限启动）。
+
+## 平台支持
+
+| 能力 | Windows | macOS | Linux |
+| --- | --- | --- | --- |
+| 键鼠/滚轮采集 | `WH_KEYBOARD_LL` + `WH_MOUSE_LL` 低级钩子 | `CGEventTap`（需在“系统设置 → 隐私与安全性 → 辅助功能”授权） | `/dev/input/event*`（evdev，需 `input` 组或 udev 读权限） |
+| 锁屏/亮屏状态 | WTS 会话通知 + 电源通知 | `CGSession` 锁屏状态 + `CGDisplayIsAsleep` | `loginctl` 的 `LockedHint`（亮屏按未锁定计） |
+| 开机自启 | `HKCU\...\Run` | `~/Library/LaunchAgents/com.keytime.daemon.plist` | `~/.config/autostart/keytime.desktop` |
+| 系统托盘 | ✅ 图标 + 菜单 + 气泡 | —（使用 TUI/CLI） | —（使用 TUI/CLI） |
+| 后台采集 | WinExe 隐藏消息窗口 | `--daemon` 后台进程 + POSIX 信号 | `--daemon` 后台进程 + POSIX 信号 |
+| NativeAOT 构建 | `win-x64` | `osx-arm64` / `osx-x64` | `linux-x64` |
+
+Linux 权限提示：普通用户默认通常不能读取 `/dev/input/event*`，可将当前用户加入 `input` 组后重新登录（`sudo usermod -aG input $USER`），或为 KeyTime 配置 udev 规则授予读权限。守护进程即使没有输入权限也会正常启动并记录日志，只是不会采集真实输入；`--once`、导出、TUI 手动刷新等功能仍可用。
 
 ## 数据与导出
 
 ```text
-%LOCALAPPDATA%\KeyTime\
+Windows: %LOCALAPPDATA%\KeyTime\
+macOS:   ~/Library/Application Support/KeyTime/
+Linux:   ~/.local/share/KeyTime/ (或 $XDG_DATA_HOME/KeyTime/)
 ├─ data\2026-12-22.json        # 每日统计（每 2 秒原子写入）
 ├─ exports\                    # CSV / JSON 导出
 ├─ tmp\                        # 原子写入临时文件
-└─ daemon.log                  # 后台启动、钩子安装、错误与退出日志（>512 KB 轮转）
+└─ daemon.log                  # 后台启动、输入源状态、错误与退出日志（>512 KB 轮转）
 ```
 
 `data\YYYY-MM-DD.json` 示例（节选）：
@@ -186,22 +201,25 @@ CSV 为长表格式（UTF-8 带 BOM，便于 Excel 直接打开），列为 `dat
 
 ## 构建
 
-要求：Windows x64、.NET 10 SDK（`global.json` 固定 `10.0.100`，`rollForward: latestFeature`）。仓库根目录提供 Visual Studio 解决方案 `KeyTime.slnx`（新版 XML 格式），可直接用 Visual Studio 打开，也可用 `dotnet` 构建。
+要求：Windows x64 / macOS（x64 或 arm64）/ Linux x64，.NET 10 SDK（`global.json` 固定 `10.0.100`，`rollForward: latestFeature`）。项目会按当前操作系统自动选择 `net10.0-windows`（WinExe）或 `net10.0`（Exe）。仓库根目录提供 Visual Studio 解决方案 `KeyTime.slnx`（新版 XML 格式），可直接用 Visual Studio 打开，也可用 `dotnet` 构建。
 
-```powershell
+```bash
 # 普通开发构建（框架依赖，适合本机调试）
 dotnet build KeyTime.slnx -c Release
 # 或只构建项目
-dotnet build src\KeyTime\KeyTime.csproj -c Release
+dotnet build src/KeyTime/KeyTime.csproj -c Release
 
-# NativeAOT 发布（需要 MSVC 链接器；推荐用 GitHub Actions）
-dotnet publish src\KeyTime\KeyTime.csproj -c Release -r win-x64 --self-contained true -p:PublishAot=true -o publish\aot
+# NativeAOT 发布（按当前平台选择 RID；推荐用 GitHub Actions）
+# Windows 需要 MSVC 链接器；Linux 需要 clang 和 zlib1g-dev
+dotnet publish src/KeyTime/KeyTime.csproj -c Release -r win-x64 --self-contained true -p:PublishAot=true -o publish/aot
+dotnet publish src/KeyTime/KeyTime.csproj -c Release -r linux-x64 --self-contained true -p:PublishAot=true -o publish/aot
+dotnet publish src/KeyTime/KeyTime.csproj -c Release -r osx-arm64 --self-contained true -p:PublishAot=true -o publish/aot
 
-# 本机无 MSVC 时的自包含单文件回退（非 AOT，约 70 MB）
+# Windows 本机无 MSVC 时的自包含单文件回退（非 AOT，约 70 MB）
 .\scripts\publish-local.ps1
 ```
 
-NativeAOT 兼容性要点：`PublishAot=true`、`WinExe` 子系统、`InvariantGlobalization=true`；JSON 使用 `JsonSerializerContext` 源生成（已关闭反射序列化）；P/Invoke 使用 `[UnmanagedCallersOnly]` 函数指针与 blittable 结构；无任何 NuGet 第三方依赖。
+NativeAOT 兼容性要点：`PublishAot=true`、`InvariantGlobalization=true`；JSON 使用 `JsonSerializerContext` 源生成（已关闭反射序列化）；P/Invoke 使用 `[UnmanagedCallersOnly]` 函数指针与 blittable 结构；无任何 NuGet 第三方依赖。Windows 专属代码（低级钩子、托盘、注册表自启、控制台桥接）均通过 `#if WINDOWS` 条件编译隔离。
 
 ## 测试
 
@@ -211,7 +229,12 @@ NativeAOT 兼容性要点：`PublishAot=true`、`WinExe` 子系统、`InvariantG
 .\tests\smoke.ps1 -Exe .\dist\KeyTime.exe
 ```
 
-`tests/smoke.ps1` 共 35 项断言，覆盖：
+```bash
+# Linux / macOS
+bash tests/smoke-unix.sh ./publish/aot/KeyTime
+```
+
+`tests/smoke-unix.sh` 覆盖 macOS/Linux 的版本与快照、后台守护进程 IPC、模拟键鼠/滚轮计数、落盘、时长累计、CSV 导出与优雅停止。`tests/smoke.ps1` 共 35 项断言，覆盖：
 
 - CLI `--version` / `--help`（确认已无 keep-awake / 屏幕常亮相关内容）、空数据快照行数与列宽；
 - 后台启动、单实例、`WH_KEYBOARD_LL` / `WH_MOUSE_LL` 钩子安装、键名映射（50 个按键）、鼠标五键、滚轮 120 单位累计与换向清零；
