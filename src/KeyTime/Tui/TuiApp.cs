@@ -1,10 +1,10 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
-using KeyMouseStats.Core;
-using KeyMouseStats.Platform;
+using KeyTime.Core;
+using KeyTime.Platform;
 
-namespace KeyMouseStats.Tui;
+namespace KeyTime.Tui;
 
 public static class TuiApp
 {
@@ -85,7 +85,7 @@ public static class TuiApp
         {
             ConsoleBridge.EnableVirtualTerminal();
             try { Console.TreatControlCAsInput = false; } catch { }
-            try { Console.Title = "KeyMouseStats · 每日键鼠统计"; } catch { }
+            try { Console.Title = "KeyTime · 每日键鼠统计"; } catch { }
 
             ConsoleCancelEventHandler cancelHandler = (_, e) =>
             {

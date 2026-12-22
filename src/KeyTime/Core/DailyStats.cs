@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Serialization;
 
-namespace KeyMouseStats.Core;
+namespace KeyTime.Core;
 
 /// <summary>All counters collected for one local calendar day.</summary>
 public sealed class DailyStats

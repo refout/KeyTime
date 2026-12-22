@@ -9,7 +9,7 @@ $ErrorActionPreference = 'Stop'
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 Push-Location $projectRoot
 try {
-    dotnet publish 'src\KeyMouseStats\KeyMouseStats.csproj' `
+    dotnet publish 'src\KeyTime\KeyTime.csproj' `
         -c Release -r $Runtime --self-contained true `
         -p:PublishAot=false -p:PublishSingleFile=true -p:PublishTrimmed=false `
         -p:DebugType=None -p:DebugSymbols=false `

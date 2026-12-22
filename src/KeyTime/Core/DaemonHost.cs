@@ -2,9 +2,9 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
-using KeyMouseStats.Interop;
+using KeyTime.Interop;
 
-namespace KeyMouseStats.Core;
+namespace KeyTime.Core;
 
 /// <summary>
 /// Background collector. Everything except the named-pipe command handler runs on the
@@ -58,10 +58,10 @@ public sealed class DaemonHost
     public DaemonHost(AppPaths paths)
     {
         _paths = paths;
-        _countInjected = Environment.GetEnvironmentVariable("KEYMOUSE_STATS_COUNT_INJECTED") == "1";
-        _testApi = Environment.GetEnvironmentVariable("KEYMOUSE_STATS_TEST_API") == "1";
-        _testForceUnlocked = _testApi && Environment.GetEnvironmentVariable("KEYMOUSE_STATS_TEST_UNLOCKED") == "1";
-        _testIsolateInput = _testApi && Environment.GetEnvironmentVariable("KEYMOUSE_STATS_TEST_ISOLATE") == "1";
+        _countInjected = Environment.GetEnvironmentVariable("KEYTIME_COUNT_INJECTED") == "1";
+        _testApi = Environment.GetEnvironmentVariable("KEYTIME_TEST_API") == "1";
+        _testForceUnlocked = _testApi && Environment.GetEnvironmentVariable("KEYTIME_TEST_UNLOCKED") == "1";
+        _testIsolateInput = _testApi && Environment.GetEnvironmentVariable("KEYTIME_TEST_ISOLATE") == "1";
     }
 
     public int Run()
@@ -108,7 +108,7 @@ public sealed class DaemonHost
             NativeMethods.SetTimer(_hwnd, (UIntPtr)TimerId, TimerIntervalMs, IntPtr.Zero);
             _timerActive = true;
 
-            if (Environment.GetEnvironmentVariable("KEYMOUSE_STATS_NO_TRAY") != "1")
+            if (Environment.GetEnvironmentVariable("KEYTIME_NO_TRAY") != "1")
             {
                 _tray = new TrayIcon(
                     _hwnd,
@@ -148,7 +148,7 @@ public sealed class DaemonHost
     private unsafe bool InitializeWindow()
     {
         IntPtr hInstance = NativeMethods.GetModuleHandleW(null);
-        const string className = "KeyMouseStatsDaemonWindow";
+        const string className = "KeyTimeDaemonWindow";
         IntPtr classNamePtr = Marshal.StringToHGlobalUni(className);
         try
         {
@@ -163,7 +163,7 @@ public sealed class DaemonHost
 
             NativeMethods.RegisterClassExW(ref wc);
             _hwnd = NativeMethods.CreateWindowExW(
-                0, className, "KeyMouseStats", 0,
+                0, className, "KeyTime", 0,
                 0, 0, 0, 0,
                 IntPtr.Zero, IntPtr.Zero, hInstance, IntPtr.Zero);
 
@@ -681,7 +681,7 @@ public sealed class DaemonHost
     private string BuildTrayTip()
     {
         var s = _stats;
-        return $"KeyMouseStats · 今日 键盘 {StatsText.Number(s.TotalKeyPresses)} · 鼠标 {StatsText.Number(s.TotalMouseClicks)} · 滚轮 {StatsText.Number(s.TotalWheelNotches)} · 亮屏 {StatsText.Duration(s.ScreenOnSeconds)}";
+        return $"KeyTime · 今日 键盘 {StatsText.Number(s.TotalKeyPresses)} · 鼠标 {StatsText.Number(s.TotalMouseClicks)} · 滚轮 {StatsText.Number(s.TotalWheelNotches)} · 亮屏 {StatsText.Duration(s.ScreenOnSeconds)}";
     }
 
     private string BuildTraySummary()
@@ -708,12 +708,12 @@ public sealed class DaemonHost
         {
             string path = Exporter.ExportCsv(_paths, _stats);
             DaemonLog.Write(_paths, "tray: exported " + path);
-            _tray?.ShowBalloon("KeyMouseStats", "已导出今日 CSV：" + path);
+            _tray?.ShowBalloon("KeyTime", "已导出今日 CSV：" + path);
         }
         catch (Exception ex)
         {
             DaemonLog.Write(_paths, "tray: export failed: " + ex.Message);
-            _tray?.ShowBalloon("KeyMouseStats", "导出失败：" + ex.Message);
+            _tray?.ShowBalloon("KeyTime", "导出失败：" + ex.Message);
         }
     }
 
@@ -771,7 +771,7 @@ public sealed class DaemonHost
         return "ERR=unknown command";
     }
 
-    /// <summary>Test-only backdoor enabled by KEYMOUSE_STATS_TEST_API=1; drives the real input handlers via window messages.</summary>
+    /// <summary>Test-only backdoor enabled by KEYTIME_TEST_API=1; drives the real input handlers via window messages.</summary>
     private string HandleSimulate(string raw)
     {
         string[] parts = raw.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -884,7 +884,7 @@ internal sealed class IpcServer
         _pipeName = pipeName;
         _handler = handler;
         _onShutdown = onShutdown;
-        _thread = new Thread(Run) { IsBackground = true, Name = "KeyMouseStats IPC" };
+        _thread = new Thread(Run) { IsBackground = true, Name = "KeyTime IPC" };
     }
 
     public void Start() => _thread.Start();

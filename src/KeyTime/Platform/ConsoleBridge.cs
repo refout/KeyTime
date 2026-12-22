@@ -1,7 +1,7 @@
 using System.Text;
-using KeyMouseStats.Interop;
+using KeyTime.Interop;
 
-namespace KeyMouseStats.Platform;
+namespace KeyTime.Platform;
 
 public static class ConsoleBridge
 {

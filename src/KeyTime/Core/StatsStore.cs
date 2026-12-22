@@ -2,7 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace KeyMouseStats.Core;
+namespace KeyTime.Core;
 
 [JsonSourceGenerationOptions(
     WriteIndented = true,

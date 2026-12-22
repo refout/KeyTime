@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace KeyMouseStats.Tui;
+namespace KeyTime.Tui;
 
 public enum Style : byte
 {

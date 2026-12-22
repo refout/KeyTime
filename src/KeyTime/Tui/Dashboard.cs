@@ -1,7 +1,7 @@
 using System.Globalization;
-using KeyMouseStats.Core;
+using KeyTime.Core;
 
-namespace KeyMouseStats.Tui;
+namespace KeyTime.Tui;
 
 public sealed class TuiModel
 {
@@ -472,8 +472,8 @@ public static class Dashboard
 
     private static void RenderFrameTitle(Screen s, int y)
     {
-        s.Put(2, y, " KeyMouseStats ", Style.Title);
-        s.Put(2 + Screen.DisplayWidth(" KeyMouseStats "), y, "· 每日键鼠统计 ", Style.Accent);
+        s.Put(2, y, " KeyTime ", Style.Title);
+        s.Put(2 + Screen.DisplayWidth(" KeyTime "), y, "· 每日键鼠统计 ", Style.Accent);
     }
 
     private static void RenderHeader(Screen s, TuiModel m, int y)

@@ -1,5 +1,5 @@
 param(
-    [string]$Exe = (Join-Path $PSScriptRoot '..\src\KeyMouseStats\bin\Release\net10.0-windows\KeyMouseStats.exe'),
+    [string]$Exe = (Join-Path $PSScriptRoot '..\src\KeyTime\bin\Release\net10.0-windows\KeyTime.exe'),
     [switch]$SkipAutoStart
 )
 
@@ -22,14 +22,14 @@ function Write-Check([bool]$condition, [string]$message) {
 
 function Get-TestPipeName([string]$dataDir) {
     $full = [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetFullPath($dataDir))
-    $default = [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetFullPath([IO.Path]::Combine([Environment]::GetFolderPath('LocalApplicationData'), 'KeyMouseStats')))
-    if ($full.Equals($default, [StringComparison]::OrdinalIgnoreCase)) { return 'KeyMouseStats.Control.v1' }
+    $default = [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetFullPath([IO.Path]::Combine([Environment]::GetFolderPath('LocalApplicationData'), 'KeyTime')))
+    if ($full.Equals($default, [StringComparison]::OrdinalIgnoreCase)) { return 'KeyTime.Control.v1' }
     [uint32]$h = 2166136261
     foreach ($ch in $full.ToLowerInvariant().ToCharArray()) {
         $h = $h -bxor [uint32][int]$ch
         $h = [uint32](([uint64]$h * 16777619) % 4294967296)
     }
-    return 'KeyMouseStats.Control.v1.' + $h.ToString('x8')
+    return 'KeyTime.Control.v1.' + $h.ToString('x8')
 }
 
 function Get-DisplayWidth([string]$text) {
@@ -85,24 +85,24 @@ function Wait-Daemon([int]$seconds = 6) {
 }
 
 function Start-TestDaemon {
-    $env:KEYMOUSE_STATS_TEST_API = '1'
-    $env:KEYMOUSE_STATS_TEST_UNLOCKED = '1'
-    $env:KEYMOUSE_STATS_TEST_ISOLATE = '1'
-    $env:KEYMOUSE_STATS_COUNT_INJECTED = '1'
+    $env:KEYTIME_TEST_API = '1'
+    $env:KEYTIME_TEST_UNLOCKED = '1'
+    $env:KEYTIME_TEST_ISOLATE = '1'
+    $env:KEYTIME_COUNT_INJECTED = '1'
     $p = Start-Process -FilePath $Exe -ArgumentList @('--daemon', '--data-dir', $testHome) -PassThru -WindowStyle Hidden
     if (-not (Wait-Daemon 6)) { throw 'daemon did not answer PING' }
     return $p
 }
 
 $regPath = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-$priorAutoStart = (Get-ItemProperty -Path $regPath -Name 'KeyMouseStats' -ErrorAction SilentlyContinue).KeyMouseStats
+$priorAutoStart = (Get-ItemProperty -Path $regPath -Name 'KeyTime' -ErrorAction SilentlyContinue).KeyTime
 try {
     if (Test-Path -LiteralPath $testHome) { Remove-Item -LiteralPath $testHome -Recurse -Force }
     New-Item -ItemType Directory -Path $testHome | Out-Null
 
     Write-Host '== 1. CLI basics =='
     $version = (& $Exe --version | Out-String).Trim()
-    Write-Check ($LASTEXITCODE -eq 0 -and $version -eq 'KeyMouseStats 1.0.0') '--version prints version'
+    Write-Check ($LASTEXITCODE -eq 0 -and $version -eq 'KeyTime 1.0.0') '--version prints version'
     $help = & $Exe --help | Out-String
     Write-Check ($help -match '--daemon' -and $help -match '--status' -and $help -match '--export' -and $help -notmatch 'keep-awake|屏幕常亮') '--help lists main commands (no keep-awake feature)'
 
@@ -110,7 +110,7 @@ try {
     $empty = @(& $Exe --once --data-dir $testHome --width 100 --height 30 | Out-String -Stream)
     Write-Check ($LASTEXITCODE -eq 0 -and $empty.Count -eq 30) '100x30 snapshot has exactly 30 lines'
     $emptyText = $empty -join "`n"
-    Write-Check ($emptyText -match 'KeyMouseStats' -and $emptyText -match '\d{2}:\d{2}:\d{2}' -and $emptyText -notmatch '查看 \d{4}|· 今天' -and $emptyText -match '键盘按键') 'empty snapshot shows title, clock (no redundant date text) and cards'
+    Write-Check ($emptyText -match 'KeyTime' -and $emptyText -match '\d{2}:\d{2}:\d{2}' -and $emptyText -notmatch '查看 \d{4}|· 今天' -and $emptyText -match '键盘按键') 'empty snapshot shows title, clock (no redundant date text) and cards'
     Write-Check (@($empty | Where-Object { (Get-DisplayWidth $_) -gt 100 }).Count -eq 0) 'no snapshot line exceeds 100 display columns'
 
     Write-Host '== 3. Daemon, input counting, time accounting =='
@@ -217,28 +217,28 @@ try {
     if (-not $SkipAutoStart) {
         Write-Host '== 7. Autostart registry roundtrip =='
         $installOut = & $Exe --install-autostart --data-dir $testHome | Out-String
-        $regVal = (Get-ItemProperty -Path $regPath -Name 'KeyMouseStats' -ErrorAction SilentlyContinue).KeyMouseStats
+        $regVal = (Get-ItemProperty -Path $regPath -Name 'KeyTime' -ErrorAction SilentlyContinue).KeyTime
         Write-Check ($LASTEXITCODE -eq 0 -and $null -ne $regVal -and $regVal -like "*--daemon*" -and $regVal -like "*--data-dir*$testHome*" -and $installOut -match '开机自启：已开启') '--install-autostart registers HKCU Run command and starts daemon'
         $stAuto = & $Exe --autostart-status --data-dir $testHome | Out-String
         Write-Check ($stAuto -match '已开启') '--autostart-status reports enabled'
         & $Exe --stop --data-dir $testHome | Out-Null
         Start-Sleep -Milliseconds 400
         $uninstallOut = & $Exe --uninstall-autostart --data-dir $testHome | Out-String
-        $regAfter = (Get-ItemProperty -Path $regPath -Name 'KeyMouseStats' -ErrorAction SilentlyContinue).KeyMouseStats
+        $regAfter = (Get-ItemProperty -Path $regPath -Name 'KeyTime' -ErrorAction SilentlyContinue).KeyTime
         Write-Check ($LASTEXITCODE -eq 0 -and $null -eq $regAfter -and $uninstallOut -match '已关闭') '--uninstall-autostart removes HKCU Run value'
     }
 }
 finally {
     # Always clean up the test daemon and restore the user's own autostart value.
     try { & $Exe --stop --data-dir $testHome 2>$null | Out-Null } catch { }
-    Get-Process -Name KeyMouseStats -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $Exe } | ForEach-Object {
+    Get-Process -Name KeyTime -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $Exe } | ForEach-Object {
         try { if (-not $_.WaitForExit(1500)) { $_.Kill() } } catch { }
     }
     try {
         if ($null -ne $priorAutoStart) {
-            Set-ItemProperty -Path $regPath -Name 'KeyMouseStats' -Value $priorAutoStart
+            Set-ItemProperty -Path $regPath -Name 'KeyTime' -Value $priorAutoStart
         } else {
-            Remove-ItemProperty -Path $regPath -Name 'KeyMouseStats' -ErrorAction SilentlyContinue
+            Remove-ItemProperty -Path $regPath -Name 'KeyTime' -ErrorAction SilentlyContinue
         }
     } catch { }
 }

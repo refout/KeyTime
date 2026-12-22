@@ -25,7 +25,7 @@ if (-not $hasVcTools) {
 
 Push-Location $projectRoot
 try {
-    dotnet publish 'src\KeyMouseStats\KeyMouseStats.csproj' `
+    dotnet publish 'src\KeyTime\KeyTime.csproj' `
         -c Release -r $Runtime --self-contained true `
         -p:PublishAot=true -p:DebugType=None -p:DebugSymbols=false `
         -o $Output

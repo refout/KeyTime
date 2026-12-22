@@ -1,4 +1,4 @@
-# KeyMouseStats
+# KeyTime
 
 Windows 每日键鼠统计工具：后台记录**每个键盘按键的按下次数**、**鼠标每个按键的点击次数**、**滚轮滚动格数**，并统计亮屏 / 活跃 / 空闲 / 锁屏 / 熄屏时长；带自适应彩色 TUI、JSON 持久化、CSV / JSON 导出、当前用户登录自启，按 **C# NativeAOT** 设计（无运行时依赖、单 exe）。
 
@@ -9,7 +9,7 @@ Windows 每日键鼠统计工具：后台记录**每个键盘按键的按下次�
 100×30 终端下的总览视图（由测试模拟数据生成，`docs/preview-overview.txt`）：
 
 ```text
-┌─ KeyMouseStats · 每日键鼠统计 ───────────────────────────────────────────────────────────────────┐
+┌─ KeyTime · 每日键鼠统计 ───────────────────────────────────────────────────────────────────┐
 │                                                                         2026-12-22 周二 10:26:13 │
 ├──────────────────────────────────────────────────────────────────────────────────────────────────┤
 │ ┌─ 键盘按键 ───────────┐ ┌─ 鼠标点击 ──────────┐ ┌─ 滚轮滚动 ──────────┐ ┌─ 活跃时长 ──────────┐ │
@@ -57,21 +57,21 @@ Windows 每日键鼠统计工具：后台记录**每个键盘按键的按下次�
 
 ### 直接运行本地构建（当前机器已生成）
 
-本机缺少 MSVC 链接器，无法在本地完成 NativeAOT 链接，因此本地 `dist\KeyMouseStats.exe` 是**自包含单文件（CoreCLR，非 AOT）**回退构建，可直接运行：
+本机缺少 MSVC 链接器，无法在本地完成 NativeAOT 链接，因此本地 `dist\KeyTime.exe` 是**自包含单文件（CoreCLR，非 AOT）**回退构建，可直接运行：
 
 ```powershell
 # 打开 TUI（会自动拉起后台采集）
-.\dist\KeyMouseStats.exe
+.\dist\KeyTime.exe
 
 # 输出一帧纯文本快照（不启动后台，适合脚本/CI）
-.\dist\KeyMouseStats.exe --once --width 100 --height 30
+.\dist\KeyTime.exe --once --width 100 --height 30
 
 # 复制到固定目录、注册开机自启并打开 TUI
 .\scripts\install.ps1
 
 # 命令行查看状态 / 停止后台
-.\dist\KeyMouseStats.exe --status
-.\dist\KeyMouseStats.exe --stop
+.\dist\KeyTime.exe --status
+.\dist\KeyTime.exe --stop
 ```
 
 ### NativeAOT 可执行文件（GitHub Actions）
@@ -79,14 +79,14 @@ Windows 每日键鼠统计工具：后台记录**每个键盘按键的按下次�
 仓库已包含 `.github/workflows/build-aot.yml`：推送到 `main`、提交 Pull Request 或手动 `workflow_dispatch` 时，在 `windows-latest`（自带 MSVC + Windows SDK）上执行：
 
 ```powershell
-dotnet publish src/KeyMouseStats/KeyMouseStats.csproj -c Release -r win-x64 --self-contained true -p:PublishAot=true -p:DebugType=None -p:DebugSymbols=false -o publish/aot
+dotnet publish src/KeyTime/KeyTime.csproj -c Release -r win-x64 --self-contained true -p:PublishAot=true -p:DebugType=None -p:DebugSymbols=false -o publish/aot
 ```
 
-成功后从该次 Actions 运行的 **Artifacts** 下载 `KeyMouseStats-win-x64-aot`（内含 `KeyMouseStats.exe`，通常约 2–4 MB，无 .NET 运行时依赖），并附带 `smoke-snapshot` 文本快照。也可以用命令行下载：
+成功后从该次 Actions 运行的 **Artifacts** 下载 `KeyTime-win-x64-aot`（内含 `KeyTime.exe`，通常约 2–4 MB，无 .NET 运行时依赖），并附带 `smoke-snapshot` 文本快照。也可以用命令行下载：
 
 ```powershell
-gh run download --name KeyMouseStats-win-x64-aot --dir .\aot
-.\aot\KeyMouseStats.exe --version
+gh run download --name KeyTime-win-x64-aot --dir .\aot
+.\aot\KeyTime.exe --version
 ```
 
 > 本地运行 `scripts\publish-aot.ps1` 需要先安装 Visual Studio Build Tools 的“使用 C++ 的桌面开发”工作负载（MSVC 链接器 + Windows SDK）；脚本检测不到时会给出提示并退出，不会自动安装系统组件。
@@ -112,20 +112,20 @@ TUI 启动时若检测到后台未运行，会自动用当前 exe 拉起 `--daem
 ### 命令行
 
 ```text
-KeyMouseStats.exe                  交互式 TUI（自动拉起后台）
-KeyMouseStats.exe --once           输出一帧纯文本快照后退出（不启动后台）
-KeyMouseStats.exe --daemon         无窗口后台采集
-KeyMouseStats.exe --status         查看后台状态与某天统计（--date yyyy-MM-dd）
-KeyMouseStats.exe --stop           停止后台并保存数据
-KeyMouseStats.exe --export [csv|json] [--date yyyy-MM-dd] [--out 文件]
-KeyMouseStats.exe --install-autostart     注册当前用户登录自启并启动后台
-KeyMouseStats.exe --uninstall-autostart   取消登录自启
-KeyMouseStats.exe --autostart-status      查看自启注册信息
-KeyMouseStats.exe --where          查看 exe、数据、导出、日志路径
-KeyMouseStats.exe --version / --help
+KeyTime.exe                  交互式 TUI（自动拉起后台）
+KeyTime.exe --once           输出一帧纯文本快照后退出（不启动后台）
+KeyTime.exe --daemon         无窗口后台采集
+KeyTime.exe --status         查看后台状态与某天统计（--date yyyy-MM-dd）
+KeyTime.exe --stop           停止后台并保存数据
+KeyTime.exe --export [csv|json] [--date yyyy-MM-dd] [--out 文件]
+KeyTime.exe --install-autostart     注册当前用户登录自启并启动后台
+KeyTime.exe --uninstall-autostart   取消登录自启
+KeyTime.exe --autostart-status      查看自启注册信息
+KeyTime.exe --where          查看 exe、数据、导出、日志路径
+KeyTime.exe --version / --help
 ```
 
-通用选项：`--data-dir <目录>` 自定义数据目录（默认 `%LOCALAPPDATA%\KeyMouseStats`）；`--date yyyy-MM-dd` 指定查看/导出日期；`--view overview|keyboard`、`--page N` 指定初始视图/页码（可配合 `--once` 输出快照）；`--width`、`--height` 指定 `--once` 画布尺寸。
+通用选项：`--data-dir <目录>` 自定义数据目录（默认 `%LOCALAPPDATA%\KeyTime`）；`--date yyyy-MM-dd` 指定查看/导出日期；`--view overview|keyboard`、`--page N` 指定初始视图/页码（可配合 `--once` 输出快照）；`--width`、`--height` 指定 `--once` 画布尺寸。
 
 ## 统计口径
 
@@ -144,16 +144,16 @@ KeyMouseStats.exe --version / --help
 
 补充说明：
 
-- 默认忽略 `SendInput` / 宏 / 远程注入事件（键盘 `LLKHF_INJECTED`、鼠标 `LLMHF_INJECTED`）；测试时可设 `KEYMOUSE_STATS_COUNT_INJECTED=1`。
+- 默认忽略 `SendInput` / 宏 / 远程注入事件（键盘 `LLKHF_INJECTED`、鼠标 `LLMHF_INJECTED`）；测试时可设 `KEYTIME_COUNT_INJECTED=1`。
 - 后台进程被杀或断电时最多丢失约 2 秒数据（正常 `--stop`、注销、午夜切换都会强制落盘）。
 - 系统睡眠/休眠唤醒后不会把休眠间隔错误计入屏幕点亮或活跃时长。
 - 键盘名称基于虚拟键码与扩展标志，不随输入法/大写锁定改变；使用非美式布局时 OEM 键按标准 PC 键位命名（例如 `;`、`[`）。
-- 以管理员身份运行的窗口可能收不到普通权限进程的低级钩子（受完整性级别/UIPI 影响）；若需要覆盖管理员窗口，可以管理员身份运行 `KeyMouseStats.exe --daemon`（或自行用任务计划程序以最高权限启动）。
+- 以管理员身份运行的窗口可能收不到普通权限进程的低级钩子（受完整性级别/UIPI 影响）；若需要覆盖管理员窗口，可以管理员身份运行 `KeyTime.exe --daemon`（或自行用任务计划程序以最高权限启动）。
 
 ## 数据与导出
 
 ```text
-%LOCALAPPDATA%\KeyMouseStats\
+%LOCALAPPDATA%\KeyTime\
 ├─ data\2026-12-22.json        # 每日统计（每 2 秒原子写入）
 ├─ exports\                    # CSV / JSON 导出
 ├─ tmp\                        # 原子写入临时文件
@@ -189,10 +189,10 @@ CSV 为长表格式（UTF-8 带 BOM，便于 Excel 直接打开），列为 `dat
 
 ```powershell
 # 普通开发构建（框架依赖，适合本机调试）
-dotnet build src\KeyMouseStats\KeyMouseStats.csproj -c Release
+dotnet build src\KeyTime\KeyTime.csproj -c Release
 
 # NativeAOT 发布（需要 MSVC 链接器；推荐用 GitHub Actions）
-dotnet publish src\KeyMouseStats\KeyMouseStats.csproj -c Release -r win-x64 --self-contained true -p:PublishAot=true -o publish\aot
+dotnet publish src\KeyTime\KeyTime.csproj -c Release -r win-x64 --self-contained true -p:PublishAot=true -o publish\aot
 
 # 本机无 MSVC 时的自包含单文件回退（非 AOT，约 70 MB）
 .\scripts\publish-local.ps1
@@ -205,7 +205,7 @@ NativeAOT 兼容性要点：`PublishAot=true`、`WinExe` 子系统、`InvariantG
 ```powershell
 .\tests\smoke.ps1
 # 或对发布产物测试
-.\tests\smoke.ps1 -Exe .\dist\KeyMouseStats.exe
+.\tests\smoke.ps1 -Exe .\dist\KeyTime.exe
 ```
 
 `tests/smoke.ps1` 共 33 项断言，覆盖：
@@ -221,10 +221,10 @@ NativeAOT 兼容性要点：`PublishAot=true`、`WinExe` 子系统、`InvariantG
 
 测试专用环境变量（仅测试脚本使用，生产不生效）：
 
-- `KEYMOUSE_STATS_TEST_API=1`：允许本地测试 pipe 发送 `SIMULATE KEY|MOUSE|WHEEL ...`，通过隐藏窗口消息走真实输入处理函数（不依赖物理桌面输入）；
-- `KEYMOUSE_STATS_TEST_UNLOCKED=1`：跳过会话锁定/显示器电源状态检测，用于在断开/锁屏的构建机上验证时长累计；
-- `KEYMOUSE_STATS_TEST_ISOLATE=1`：忽略真实系统钩子送入的输入，仅统计 `SIMULATE` 事件，避免在活跃桌面上跑测试时被真实键鼠干扰；
-- `KEYMOUSE_STATS_COUNT_INJECTED=1`：允许统计注入输入事件。
+- `KEYTIME_TEST_API=1`：允许本地测试 pipe 发送 `SIMULATE KEY|MOUSE|WHEEL ...`，通过隐藏窗口消息走真实输入处理函数（不依赖物理桌面输入）；
+- `KEYTIME_TEST_UNLOCKED=1`：跳过会话锁定/显示器电源状态检测，用于在断开/锁屏的构建机上验证时长累计；
+- `KEYTIME_TEST_ISOLATE=1`：忽略真实系统钩子送入的输入，仅统计 `SIMULATE` 事件，避免在活跃桌面上跑测试时被真实键鼠干扰；
+- `KEYTIME_COUNT_INJECTED=1`：允许统计注入输入事件。
 
 > 实现备注：TUI 只对输出句柄开启 `ENABLE_VIRTUAL_TERMINAL_PROCESSING`，并在交互启动时显式清除输入句柄的 `ENABLE_VIRTUAL_TERMINAL_INPUT`。后者若开启，Windows Terminal/conhost 会把方向键转换成 `ESC` 序列，导致 `Console.ReadKey` 返回 `Key=None` 及错位的 `KeyChar`（曾出现左右键都变成“减日期”的问题）。
 
@@ -233,7 +233,7 @@ NativeAOT 兼容性要点：`PublishAot=true`、`WinExe` 子系统、`InvariantG
 ## 项目结构
 
 ```text
-src/KeyMouseStats/
+src/KeyTime/
 ├─ Program.cs                  CLI 入口与命令分发
 ├─ Core/
 │  ├─ AppPaths.cs              数据目录与每日文件路径
@@ -266,4 +266,4 @@ docs/                          总览与键盘明细预览文本
 - 锁屏/会话断开期间不会统计亮屏与活跃输入（输入钩子也不会收到该桌面输入）。
 - 仅统计亮屏/活跃/空闲/锁屏/熄屏时长，不改变系统息屏或睡眠策略。
 - 数据仅保存在本机当前用户目录，无加密与云同步；多用户共享电脑时各自统计各自会话。
-- `KeyMouseStats.exe` 未做代码签名，首次运行可能触发 SmartScreen 提示。
+- `KeyTime.exe` 未做代码签名，首次运行可能触发 SmartScreen 提示。

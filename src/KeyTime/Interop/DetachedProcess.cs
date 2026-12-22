@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace KeyMouseStats.Interop;
+namespace KeyTime.Interop;
 
 /// <summary>
 /// Starts a process with bInheritHandles=false. Process.Start on Windows inherits every

@@ -8,10 +8,10 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <LangVersion>latest</LangVersion>
 
-    <AssemblyName>KeyMouseStats</AssemblyName>
-    <RootNamespace>KeyMouseStats</RootNamespace>
+    <AssemblyName>KeyTime</AssemblyName>
+    <RootNamespace>KeyTime</RootNamespace>
     <Version>1.0.0</Version>
-    <Product>KeyMouseStats</Product>
+    <Product>KeyTime</Product>
     <Description>每日键盘、鼠标与屏幕使用时长统计工具</Description>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
 

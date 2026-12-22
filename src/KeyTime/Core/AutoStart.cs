@@ -1,12 +1,12 @@
 using Microsoft.Win32;
 
-namespace KeyMouseStats.Core;
+namespace KeyTime.Core;
 
 /// <summary>Per-user logon autostart via HKCU\...\Run (no administrator rights required).</summary>
 public static class AutoStart
 {
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string ValueName = "KeyMouseStats";
+    private const string ValueName = "KeyTime";
 
     public static string? GetCommand()
     {

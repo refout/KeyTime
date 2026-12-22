@@ -1,10 +1,10 @@
 using System.Globalization;
 using System.Text;
-using KeyMouseStats.Core;
-using KeyMouseStats.Platform;
-using KeyMouseStats.Tui;
+using KeyTime.Core;
+using KeyTime.Platform;
+using KeyTime.Tui;
 
-namespace KeyMouseStats;
+namespace KeyTime;
 
 internal static class Program
 {
@@ -21,7 +21,7 @@ internal static class Program
             try
             {
                 ConsoleBridge.EnsureConsole(allocateIfMissing: true);
-                Console.Error.WriteLine("KeyMouseStats 出错: " + ex.Message);
+                Console.Error.WriteLine("KeyTime 出错: " + ex.Message);
             }
             catch
             {
@@ -172,7 +172,7 @@ internal static class Program
             case "tui":
                 return TuiApp.Run(paths, date, once, noColor, width, height, initialView, initialPage);
             case "version":
-                Console.Out.WriteLine($"KeyMouseStats {Version}");
+                Console.Out.WriteLine($"KeyTime {Version}");
                 return 0;
             case "help":
                 PrintHelp();
@@ -186,7 +186,7 @@ internal static class Program
             case "uninstall-autostart":
                 AutoStart.Disable();
                 Console.Out.WriteLine("开机自启：已关闭。");
-                Console.Out.WriteLine("提示：已运行的后台采集不会自动退出；如需停止请运行 KeyMouseStats.exe --stop。");
+                Console.Out.WriteLine("提示：已运行的后台采集不会自动退出；如需停止请运行 KeyTime.exe --stop。");
                 return 0;
             case "autostart-status":
                 PrintAutoStart();
@@ -223,7 +223,7 @@ internal static class Program
         var load = StatsStore.Load(paths, dateText);
         var stats = load.Stats;
 
-        Console.Out.WriteLine($"KeyMouseStats {Version}");
+        Console.Out.WriteLine($"KeyTime {Version}");
         Console.Out.WriteLine(status != null
             ? $"后台采集：运行中（PID {status.Pid}）"
             : "后台采集：未运行");
@@ -373,22 +373,22 @@ internal static class Program
     private static void PrintHelp()
     {
         Console.Out.WriteLine($"""
-KeyMouseStats {Version} — 每日键盘、鼠标与屏幕使用时长统计
+KeyTime {Version} — 每日键盘、鼠标与屏幕使用时长统计
 
 用法：
-  KeyMouseStats.exe                 启动交互式 TUI（自动拉起后台采集）
-  KeyMouseStats.exe --once          输出一帧纯文本快照后退出（不启动后台）
-  KeyMouseStats.exe --daemon        无窗口后台采集
-  KeyMouseStats.exe --status        查看后台状态与今日统计
-  KeyMouseStats.exe --stop          停止后台采集并保存数据
-  KeyMouseStats.exe --export [csv|json] [--date yyyy-MM-dd] [--out 文件]
+  KeyTime.exe                 启动交互式 TUI（自动拉起后台采集）
+  KeyTime.exe --once          输出一帧纯文本快照后退出（不启动后台）
+  KeyTime.exe --daemon        无窗口后台采集
+  KeyTime.exe --status        查看后台状态与今日统计
+  KeyTime.exe --stop          停止后台采集并保存数据
+  KeyTime.exe --export [csv|json] [--date yyyy-MM-dd] [--out 文件]
                                     导出某天统计（默认今天、CSV）
-  KeyMouseStats.exe --install-autostart   注册当前用户登录自启并启动后台采集
-  KeyMouseStats.exe --uninstall-autostart 取消登录自启
-  KeyMouseStats.exe --autostart-status    查看自启注册状态
-  KeyMouseStats.exe --where         查看程序、数据和日志位置
-  KeyMouseStats.exe --version       显示版本
-  KeyMouseStats.exe --help          显示本帮助
+  KeyTime.exe --install-autostart   注册当前用户登录自启并启动后台采集
+  KeyTime.exe --uninstall-autostart 取消登录自启
+  KeyTime.exe --autostart-status    查看自启注册状态
+  KeyTime.exe --where         查看程序、数据和日志位置
+  KeyTime.exe --version       显示版本
+  KeyTime.exe --help          显示本帮助
 
 TUI 快捷键：
   Q / Esc 退出          ←/→ 切换日期（前一天 / 后一天）    T 回到今天
@@ -398,7 +398,7 @@ TUI 快捷键：
   空格键、鼠标按键和滚轮都会被统计；移动鼠标本身不计数。
 
 常用选项：
-  --data-dir <目录>     自定义数据目录（默认 %LOCALAPPDATA%\KeyMouseStats）
+  --data-dir <目录>     自定义数据目录（默认 %LOCALAPPDATA%\KeyTime）
   --date yyyy-MM-dd     TUI 初始日期 / 导出日期
   --once --width 100 --height 30   非交互快照尺寸（最小 80×26）
   --view overview|keyboard         指定初始视图（可配合 --once 输出键盘明细快照）
@@ -407,7 +407,7 @@ TUI 快捷键：
 说明：
   · 数据按本地自然日保存为 JSON，每 2 秒原子写入一次。
   · 后台运行时显示系统托盘图标：左键打开 TUI，悬停查看今日摘要，右键菜单可打开界面、导出今日 CSV、切换开机自启或退出后台采集。
-  · 默认忽略 SendInput 等注入事件；设置环境变量 KEYMOUSE_STATS_COUNT_INJECTED=1 可计入（用于测试）。
+  · 默认忽略 SendInput 等注入事件；设置环境变量 KEYTIME_COUNT_INJECTED=1 可计入（用于测试）。
   · 开机自启写入 HKCU\Software\Microsoft\Windows\CurrentVersion\Run，无需管理员权限。
 """);
     }

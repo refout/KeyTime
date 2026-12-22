@@ -2,7 +2,7 @@ using System.Globalization;
 using System.IO.Pipes;
 using System.Text;
 
-namespace KeyMouseStats.Core;
+namespace KeyTime.Core;
 
 public sealed class DaemonStatus
 {
@@ -15,8 +15,8 @@ public sealed class DaemonStatus
 /// <summary>Tiny line-based control protocol over a per-user named pipe.</summary>
 public static class Ipc
 {
-    public const string PipeName = "KeyMouseStats.Control.v1";
-    public const string MutexName = @"Local\KeyMouseStats.Daemon.v1";
+    public const string PipeName = "KeyTime.Control.v1";
+    public const string MutexName = @"Local\KeyTime.Daemon.v1";
     private const string EndMarker = "END";
 
     /// <summary>Non-default data directories get their own IPC channel so multiple instances can coexist.</summary>

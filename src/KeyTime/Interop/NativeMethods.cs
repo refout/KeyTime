@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace KeyMouseStats.Interop;
+namespace KeyTime.Interop;
 
 internal static class NativeMethods
 {

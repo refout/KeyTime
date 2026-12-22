@@ -1,6 +1,6 @@
-using KeyMouseStats.Interop;
+using KeyTime.Interop;
 
-namespace KeyMouseStats.Core;
+namespace KeyTime.Core;
 
 /// <summary>System tray icon + context menu hosted on the daemon's hidden message window.</summary>
 internal sealed unsafe class TrayIcon : IDisposable
@@ -111,7 +111,7 @@ internal sealed unsafe class TrayIcon : IDisposable
         var data = CreateData(NIF_MESSAGE | NIF_ICON | NIF_TIP);
         data.uCallbackMessage = NativeMethods.WM_APP_TRAYICON;
         data.hIcon = _hIcon;
-        SetFixed(data.szTip, 128, _lastTip.Length > 0 ? _lastTip : "KeyMouseStats");
+        SetFixed(data.szTip, 128, _lastTip.Length > 0 ? _lastTip : "KeyTime");
         _added = NativeMethods.Shell_NotifyIconW(NIM_ADD, ref data);
         return _added;
     }

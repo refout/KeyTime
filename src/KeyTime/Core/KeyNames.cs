@@ -1,4 +1,4 @@
-namespace KeyMouseStats.Core;
+namespace KeyTime.Core;
 
 /// <summary>Maps Windows virtual-key codes (+ extended flag / scan code) to stable readable key names.</summary>
 public static class KeyNames

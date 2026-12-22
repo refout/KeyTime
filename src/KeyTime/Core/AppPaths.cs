@@ -1,8 +1,8 @@
 using System.Globalization;
 
-namespace KeyMouseStats.Core;
+namespace KeyTime.Core;
 
-/// <summary>Resolves data locations. The default root is %LOCALAPPDATA%\KeyMouseStats.</summary>
+/// <summary>Resolves data locations. The default root is %LOCALAPPDATA%\KeyTime.</summary>
 public sealed class AppPaths
 {
     public string Home { get; }
@@ -19,10 +19,10 @@ public sealed class AppPaths
         }
         else
         {
-            var env = Environment.GetEnvironmentVariable("KEYMOUSE_STATS_HOME");
+            var env = Environment.GetEnvironmentVariable("KEYTIME_HOME");
             Home = !string.IsNullOrWhiteSpace(env)
                 ? Path.GetFullPath(env)
-                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KeyMouseStats");
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KeyTime");
         }
     }
 
@@ -30,7 +30,7 @@ public sealed class AppPaths
     public string TodayFile => FileForDate(TodayString());
 
     public static string DefaultHomePath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KeyMouseStats");
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KeyTime");
 
     public bool UsesDefaultHome => string.Equals(
         Path.TrimEndingDirectorySeparator(Home),

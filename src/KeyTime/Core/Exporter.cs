@@ -2,12 +2,12 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
-namespace KeyMouseStats.Core;
+namespace KeyTime.Core;
 
 public static class Exporter
 {
     public static string DefaultCsvPath(AppPaths paths, string date)
-        => Path.Combine(paths.ExportDir, $"KeyMouseStats-{date}.csv");
+        => Path.Combine(paths.ExportDir, $"KeyTime-{date}.csv");
 
     public static string ExportCsv(AppPaths paths, DailyStats stats, string? outputPath = null)
     {
@@ -67,7 +67,7 @@ public static class Exporter
     public static string ExportJson(AppPaths paths, DailyStats stats, string? outputPath = null)
     {
         Directory.CreateDirectory(paths.ExportDir);
-        string path = ResolveOutput(outputPath, Path.Combine(paths.ExportDir, $"KeyMouseStats-{stats.Date}.json"));
+        string path = ResolveOutput(outputPath, Path.Combine(paths.ExportDir, $"KeyTime-{stats.Date}.json"));
         string? dir = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
         File.WriteAllBytes(path, StatsStore.Serialize(stats));
