@@ -301,10 +301,6 @@ public static class TuiApp
             _model.FollowToday = next == _model.Today;
             _model.KeyPage = 0;
             Refresh(tryStart: false);
-            if (!_model.FollowToday && !_model.StatsExists)
-            {
-                ShowToast($"{next:yyyy-MM-dd} 没有记录", error: false, durationMs: 1800);
-            }
         }
 
         private void GoToday()
