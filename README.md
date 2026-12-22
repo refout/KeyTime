@@ -186,11 +186,11 @@ CSV 为长表格式（UTF-8 带 BOM，便于 Excel 直接打开），列为 `dat
 
 ## 构建
 
-要求：Windows x64、.NET 10 SDK（`global.json` 固定 `10.0.100`，`rollForward: latestFeature`）。仓库根目录提供 Visual Studio 解决方案 `KeyTime.sln`，可直接用 Visual Studio 打开，也可用 `dotnet` 构建。
+要求：Windows x64、.NET 10 SDK（`global.json` 固定 `10.0.100`，`rollForward: latestFeature`）。仓库根目录提供 Visual Studio 解决方案 `KeyTime.slnx`（新版 XML 格式），可直接用 Visual Studio 打开，也可用 `dotnet` 构建。
 
 ```powershell
 # 普通开发构建（框架依赖，适合本机调试）
-dotnet build KeyTime.sln -c Release
+dotnet build KeyTime.slnx -c Release
 # 或只构建项目
 dotnet build src\KeyTime\KeyTime.csproj -c Release
 
@@ -236,7 +236,7 @@ NativeAOT 兼容性要点：`PublishAot=true`、`WinExe` 子系统、`InvariantG
 ## 项目结构
 
 ```text
-KeyTime.sln                   Visual Studio 解决方案（包含 src/KeyTime/KeyTime.csproj）
+KeyTime.slnx                  Visual Studio 解决方案（新版 XML 格式，包含 src/KeyTime/KeyTime.csproj）
 src/KeyTime/
 ├─ Program.cs                  CLI 入口与命令分发
 ├─ Core/
