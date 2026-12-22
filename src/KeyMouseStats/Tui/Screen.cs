@@ -249,17 +249,40 @@ public sealed class Screen
         for (int y = 0; y < Height; y++)
         {
             sb.Append("\x1b[").Append(y + 1).Append(";1H");
+
+            // Skip trailing default-styled blanks and clear the rest with EL. Writing a blank
+            // across the final cell of the last row can leave conhost in pending-wrap state and
+            // scroll the viewport by a line, which clips the top border/title row.
+            int last = Width - 1;
+            while (last >= 0)
+            {
+                var c = _cells[y, last];
+                if (c.Width == 0)
+                {
+                    last--;
+                    continue;
+                }
+                if (c.Ch == ' ' && c.Style == Style.Default) last--;
+                else break;
+            }
+
             Style current = (Style)255;
-            for (int x = 0; x < Width; x++)
+            int x = 0;
+            while (x <= last)
             {
                 var c = _cells[y, x];
-                if (c.Width == 0) continue;
+                if (c.Width == 0)
+                {
+                    x++;
+                    continue;
+                }
                 if (c.Style != current)
                 {
                     sb.Append(AnsiCodes[(int)c.Style]);
                     current = c.Style;
                 }
                 sb.Append(c.Ch);
+                x += c.Width;
             }
             if (current != Style.Default) sb.Append("\x1b[0m");
             sb.Append("\x1b[K");

@@ -76,8 +76,8 @@ public static class Dashboard
         int w = s.Width;
         int h = s.Height;
         int cardH = fourAcross ? 4 : 8;
-        int k = h - 2 - (12 + cardH);
-        int frameH = 12 + cardH + k; // bottom border is at h - 3
+        int k = h - 3 - (11 + cardH); // row 0 is a breathing-space margin above the frame
+        int frameH = 11 + cardH + k; // frame occupies rows 1 .. h-3
         int innerW = w - 4;
         int leftW = (int)(innerW * 0.52);
         int sepX = 2 + leftW + 1;
@@ -85,9 +85,9 @@ public static class Dashboard
         int rightW = (w - 2) - rightX;
 
         s.Clear();
-        s.Box(0, 0, w, frameH, title: null, borderStyle: Style.Border);
-        RenderFrameTitle(s);
-        RenderHeader(s, m);
+        s.Box(0, 1, w, frameH, title: null, borderStyle: Style.Border);
+        RenderFrameTitle(s, 1);
+        RenderHeader(s, m, 2);
         s.Separator(3);
 
         // Cards
@@ -424,12 +424,12 @@ public static class Dashboard
     {
         int w = s.Width;
         int h = s.Height;
-        int frameH = h - 2;
+        int frameH = h - 3; // frame occupies rows 1 .. h-3, row 0 is a top margin
 
         s.Clear();
-        s.Box(0, 0, w, frameH, title: null, borderStyle: Style.Border);
-        RenderFrameTitle(s);
-        RenderHeader(s, m);
+        s.Box(0, 1, w, frameH, title: null, borderStyle: Style.Border);
+        RenderFrameTitle(s, 1);
+        RenderHeader(s, m, 2);
         s.Separator(3);
 
         var sorted = SortedKeys(m.Stats);
@@ -498,62 +498,45 @@ public static class Dashboard
 
     // ================================================================== header / footer
 
-    private static void RenderFrameTitle(Screen s)
+    private static void RenderFrameTitle(Screen s, int y)
     {
-        s.Put(2, 0, " KeyMouseStats ", Style.Title);
-        s.Put(2 + Screen.DisplayWidth(" KeyMouseStats "), 0, "· 每日键鼠统计 ", Style.Accent);
+        s.Put(2, y, " KeyMouseStats ", Style.Title);
+        s.Put(2 + Screen.DisplayWidth(" KeyMouseStats "), y, "· 每日键鼠统计 ", Style.Accent);
     }
 
-    private static void RenderHeader(Screen s, TuiModel m)
+    private static void RenderHeader(Screen s, TuiModel m, int y)
     {
         int w = s.Width;
         int rightEdge = w - 2; // exclusive
 
-        // Row 1: collector state (left) + current clock (right).
+        // Single compact header row: selected date on the left, live clock on the right.
+        // No collector/autostart badges here: autostart state is shown on the A shortcut below.
         string clock = $"{m.Now:yyyy-MM-dd} {StatsText.Weekday(m.Now)} {m.Now:HH:mm:ss}";
         int clockW = Screen.DisplayWidth(clock);
         int clockX = rightEdge - clockW;
-        s.Put(clockX, 1, clock, Style.Accent);
-
-        // Row 1: icon-only collector state (left) + current clock (right).
-        // A filled green dot means collecting; a hollow yellow dot means offline.
-        int x = 2;
-        if (m.Daemon != null && m.Daemon.Running)
-        {
-            x = s.Put(x, 1, " ● ", Style.BadgeOn);
-            if (m.StatsError != null)
-            {
-                s.Put(x + 1, 1, "!", Style.Red);
-            }
-        }
-        else
-        {
-            s.Put(x, 1, " ○ ", Style.BadgeWarn);
-        }
-
-        // Row 2: selected date (left) + icon-only autostart state (right).
-        // Green badge = autostart registered for this exe; yellow = other path; gray = off.
-        string autoIcon = " ↻ ";
-        int autoX = rightEdge - Screen.DisplayWidth(autoIcon);
-        Style autoStyle = m.AutoStartEnabled
-            ? (m.AutoStartMatches ? Style.BadgeOn : Style.BadgeWarn)
-            : Style.BadgeOff;
-        s.Put(autoX, 2, autoIcon, autoStyle);
+        s.Put(clockX, y, clock, Style.Accent);
 
         int dx = 2;
-        dx = s.Put(dx, 2, " 查看 ", Style.Dim);
+        dx = s.Put(dx, y, " 查看 ", Style.Dim);
         bool isTodaySelected = m.SelectedDate == m.Today;
         string dateLabel = StatsText.HumanDate(m.SelectedDate);
-        dx = s.Put(dx, 2, dateLabel, isTodaySelected ? Style.White : Style.Yellow);
-        dx = s.Put(dx, 2, isTodaySelected ? " · 今天" : " · 历史", isTodaySelected ? Style.Green : Style.Dim);
-        if (!m.FollowToday)
+        dx = s.Put(dx, y, dateLabel, isTodaySelected ? Style.White : Style.Yellow);
+        dx = s.Put(dx, y, isTodaySelected ? " · 今天" : " · 历史", isTodaySelected ? Style.Green : Style.Dim);
+        if (!m.FollowToday && dx + 14 < clockX)
         {
-            dx = s.Put(dx, 2, "  [T] 回到今天", Style.Dim);
+            s.Put(dx, y, "  [T] 回到今天", Style.Dim);
         }
-        if (m.StatsError != null && dx + 8 < autoX)
+        if (m.StatsError != null && dx + 2 < clockX)
         {
-            s.Put(dx + 2, 2, "文件解析失败", Style.Red);
+            s.Put(dx + 1, y, "!", Style.Red);
         }
+    }
+
+    private static (string Label, Style Style) AutoStartHint(TuiModel m)
+    {
+        if (!m.AutoStartEnabled) return ("开机自启:关", Style.Dim);
+        if (m.AutoStartMatches) return ("开机自启:开", Style.Green);
+        return ("开机自启:其他", Style.Yellow);
     }
 
     private static void RenderFooter(Screen s, TuiModel m, bool keyboardView, string? extraKey = null, string? extraLabel = null)
@@ -567,6 +550,7 @@ public static class Dashboard
         {
             int x = 2;
             int limit = w - 2;
+            var autoHint = AutoStartHint(m);
             if (keyboardView)
             {
                 x = PutHint(s, x, hintY, limit, "Q", "退出");
@@ -574,6 +558,7 @@ public static class Dashboard
                 x = PutHint(s, x, hintY, limit, "Tab", "返回总览");
                 if (extraKey != null) x = PutHint(s, x, hintY, limit, extraKey, extraLabel ?? "");
                 x = PutHint(s, x, hintY, limit, "K", "屏幕常亮");
+                x = PutHint(s, x, hintY, limit, "A", autoHint.Label, autoHint.Style, autoHint.Style);
                 x = PutHint(s, x, hintY, limit, "E", "导出");
                 PutHint(s, x, hintY, limit, "T", "今天");
             }
@@ -583,7 +568,7 @@ public static class Dashboard
                 x = PutHint(s, x, hintY, limit, "←/→", "日期");
                 x = PutHint(s, x, hintY, limit, "Tab", "全部按键");
                 x = PutHint(s, x, hintY, limit, "K", "屏幕常亮");
-                x = PutHint(s, x, hintY, limit, "A", "开机自启");
+                x = PutHint(s, x, hintY, limit, "A", autoHint.Label, autoHint.Style, autoHint.Style);
                 x = PutHint(s, x, hintY, limit, "E", "导出");
                 x = PutHint(s, x, hintY, limit, "R", "刷新");
                 PutHint(s, x, hintY, limit, "T", "今天");
@@ -605,15 +590,15 @@ public static class Dashboard
         }
     }
 
-    private static int PutHint(Screen s, int x, int y, int limit, string key, string label)
+    private static int PutHint(Screen s, int x, int y, int limit, string key, string label, Style? labelStyle = null, Style? keyStyle = null)
     {
         if (string.IsNullOrEmpty(key)) return x;
         int tokenW = Screen.DisplayWidth(key) + (string.IsNullOrEmpty(label) ? 0 : 1 + Screen.DisplayWidth(label));
         if (x + tokenW > limit) return x;
-        int nx = s.Put(x, y, key, Style.KeyHint);
+        int nx = s.Put(x, y, key, keyStyle ?? Style.KeyHint);
         if (!string.IsNullOrEmpty(label))
         {
-            nx = s.Put(nx + 1, y, label, Style.Dim);
+            nx = s.Put(nx + 1, y, label, labelStyle ?? Style.Dim);
         }
         return nx + 3;
     }
