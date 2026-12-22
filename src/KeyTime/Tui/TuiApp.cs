@@ -294,8 +294,7 @@ public static class TuiApp
             var next = _model.SelectedDate.AddDays(delta);
             if (next > _model.Today)
             {
-                ShowToast("已经是最新一天", error: false, durationMs: 1500);
-                return;
+                return; // 已是今天，不再弹出提示行
             }
             _model.SelectedDate = next;
             _model.FollowToday = next == _model.Today;
@@ -314,7 +313,6 @@ public static class TuiApp
             _model.SelectedDate = _model.Today;
             _model.KeyPage = 0;
             Refresh(tryStart: false);
-            ShowToast("已回到今天");
         }
 
         private void PageKeys(int delta)
